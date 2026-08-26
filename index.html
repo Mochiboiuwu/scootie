@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scootie</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <!-- ============ LADEBILDSCHIRM ============ -->
+    <div id="loading" class="overlay">
+      <div class="loading-inner">
+        <div class="logo">SCOOTIE</div>
+        <div class="logo-sub" data-i18n="tagline">Ride the city</div>
+        <div class="bar"><div class="bar-fill" id="load-bar"></div></div>
+        <div class="load-text" id="load-text">…</div>
+      </div>
+    </div>
+
+    <!-- ============ HAUPTMENUE ============ -->
+    <div id="menu" class="overlay hidden">
+      <div class="menu-bg"></div>
+      <header class="menu-head">
+        <div class="logo small">SCOOTIE</div>
+        <div class="ver">ALPHA v0.0.1</div>
+      </header>
+      <nav class="menu-nav">
+        <button class="mbtn primary" data-action="play"><span data-i18n="play">Fahren</span></button>
+        <button class="mbtn" data-action="garage"><span data-i18n="garage">Garage</span></button>
+        <button class="mbtn" data-action="settings"><span data-i18n="settings">Einstellungen</span></button>
+        <button class="mbtn" data-action="controls"><span data-i18n="controls">Steuerung</span></button>
+      </nav>
+      <footer class="menu-foot">
+        <div class="lang-switch">
+          <button data-lang="de" class="lang active">DE</button>
+          <button data-lang="en" class="lang">EN</button>
+        </div>
+        <div class="hint" data-i18n="menuHint">Projekt Scootie — Alpha-Build</div>
+      </footer>
+    </div>
+
+    <!-- ============ GARAGE ============ -->
+    <div id="garage" class="overlay panel hidden">
+      <div class="panel-head">
+        <h2 data-i18n="garage">Garage</h2>
+        <button class="close" data-action="back">✕</button>
+      </div>
+      <div class="garage-body">
+        <div class="scooter-list" id="scooter-list"></div>
+        <div class="scooter-detail">
+          <div class="cat-chip" id="sc-cat"></div>
+          <div class="detail-name" id="sc-name">—</div>
+          <div class="detail-tag" id="sc-tag">—</div>
+          <div class="stats" id="sc-stats"></div>
+          <div class="paint" id="sc-paint"></div>
+          <div class="tech-sheet hidden" id="sc-parts"></div>
+          <div class="tech-sheet hidden" id="sc-regen"></div>
+          <div class="tech-sheet hidden" id="sc-tech"></div>
+          <div class="import-zone" id="import-zone">
+            <div class="iz-title" data-i18n="importTitle">Eigene Scooter</div>
+            <p data-i18n="importBody">
+              Lege eine <b>.glb</b>-Datei in den Ordner <code>public/scooters/</code> und lade das Spiel neu.
+              Oder ziehe die Datei einfach hier rein.
+            </p>
+            <div class="iz-drop" id="iz-drop" data-i18n="importDrop">Datei hier ablegen</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ EINSTELLUNGEN ============ -->
+    <div id="settings" class="overlay panel hidden">
+      <div class="panel-head">
+        <h2 data-i18n="settings">Einstellungen</h2>
+        <button class="close" data-action="back">✕</button>
+      </div>
+      <div class="settings-body" id="settings-body"></div>
+    </div>
+
+    <!-- ============ STEUERUNG ============ -->
+    <div id="controls" class="overlay panel hidden">
+      <div class="panel-head">
+        <h2 data-i18n="controls">Steuerung</h2>
+        <button class="close" data-action="back">✕</button>
+      </div>
+      <div class="controls-body" id="controls-body"></div>
+    </div>
+
+    <!-- ============ PAUSE ============ -->
+    <div id="pause" class="overlay hidden">
+      <div class="pause-card">
+        <h2 data-i18n="paused">Pause</h2>
+        <button class="mbtn primary" data-action="resume"><span data-i18n="resume">Weiter</span></button>
+        <button class="mbtn" data-action="garage"><span data-i18n="garage">Garage</span></button>
+        <button class="mbtn" data-action="controls"><span data-i18n="controls">Steuerung</span></button>
+        <button class="mbtn" data-action="settings"><span data-i18n="settings">Einstellungen</span></button>
+        <button class="mbtn" data-action="menu"><span data-i18n="toMenu">Hauptmenü</span></button>
+      </div>
+    </div>
+
+    <!-- ============ HUD ============ -->
+    <div id="hud" class="hidden">
+      <div class="hud-speedo">
+        <svg viewBox="0 0 200 200" class="dial">
+          <circle class="dial-bg" cx="100" cy="100" r="82" />
+          <circle class="dial-track" cx="100" cy="100" r="82" />
+          <circle class="dial-fill" id="dial-fill" cx="100" cy="100" r="82" />
+        </svg>
+        <div class="speed-val"><span id="speed-num">0</span><em id="speed-unit">km/h</em></div>
+      </div>
+
+      <div class="hud-left">
+        <div class="meter">
+          <div class="meter-label"><span data-i18n="throttle">Gas</span><em id="thr-pct">0%</em></div>
+          <div class="meter-track"><div class="meter-fill thr" id="thr-fill"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-label" data-i18n="battery">Akku</div>
+          <div class="meter-track"><div class="meter-fill batt" id="batt-fill"></div></div>
+        </div>
+        <div class="meter" id="wheelie-meter">
+          <div class="meter-label" data-i18n="balance">Balance</div>
+          <div class="meter-track"><div class="meter-fill bal" id="bal-fill"></div></div>
+        </div>
+        <div class="modes" id="mode-ladder"></div>
+        <div class="dual-tag" id="dual-tag" data-i18n="dualTag">DUAL</div>
+      </div>
+
+      <div class="hud-top">
+        <div class="clock" id="clock">12:00</div>
+        <div class="wx" id="wx">☀</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="popup" id="popup"></div>
+        <div class="air" id="air-timer"></div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="scooter-tag" id="hud-scooter">—</div>
+      </div>
+
+      <div class="keyhint" id="keyhint">
+        <div class="kh-head">
+          <span data-i18n="controls">Steuerung</span>
+          <em data-i18n="kHelpClose">F1 schließt</em>
+        </div>
+        <div class="kh-body" id="kh-body"></div>
+      </div>
+      <div class="help-nudge" id="help-nudge"><span class="keycap sm">F1</span> <span data-i18n="kHelp">Steuerung</span></div>
+
+      <div class="devpanel" id="devpanel"></div>
+
+      <div class="freecam-bar" id="freecam-bar">
+        <span data-i18n="camFreeTag">FREIE KAMERA</span><em id="freecam-speed">5.0</em>
+      </div>
+
+      <div class="crash-flash" id="crash-flash"></div>
+    </div>
+
+    <div id="toast"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
