@@ -1,18 +1,39 @@
 {
   "name": "scootie",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "description": "Scootie - E-Scooter Open World Simulator (Alpha)",
+  "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "electron": "electron .",
+    "dist:win": "vite build && electron-builder --win portable"
   },
   "dependencies": {
     "three": "^0.169.0"
   },
   "devDependencies": {
+    "electron": "^44.0.0",
+    "electron-builder": "^26.15.3",
     "vite": "^5.4.10"
+  },
+  "build": {
+    "appId": "com.scootie.alpha",
+    "productName": "Scootie",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ]
+    }
   }
 }

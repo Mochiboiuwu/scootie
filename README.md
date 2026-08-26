@@ -1,4 +1,4 @@
-# Scootie — Alpha v0.0.1
+# Scootie — Alpha v0.0.2
 
 Ein 3D-E-Scooter-Simulator mit offener Stadt. Läuft im Browser (Three.js/WebGL2),
 lässt sich später als Desktop-App verpacken.

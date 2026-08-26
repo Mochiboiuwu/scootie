@@ -116,7 +116,7 @@ export class Game {
   /* ============================================================ Scooter */
   async loadCustomScooters() {
     try {
-      const res = await fetch('/scooters-manifest.json', { cache: 'no-store' });
+      const res = await fetch(`${import.meta.env.BASE_URL}scooters-manifest.json`, { cache: 'no-store' });
       if (!res.ok) return;
       const list = await res.json();
       for (const entry of list) {

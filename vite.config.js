@@ -20,7 +20,7 @@ function scooterFolderScanner() {
         const stat = fs.statSync(path.join(dir, f));
         return {
           file: f,
-          url: `/scooters/${f}`,
+          url: `scooters/${f}`,
           name: f.replace(/\.(glb|gltf)$/i, '').replace(/[_-]+/g, ' '),
           size: stat.size,
         };
@@ -72,6 +72,10 @@ function scooterFolderScanner() {
 }
 
 export default defineConfig({
+  // Relative statt absoluter Pfade — sonst brechen die Assets, sobald das
+  // Spiel nicht am Domain-Root liegt (z.B. itch.io haengt es in einen
+  // Unterordner).
+  base: './',
   plugins: [scooterFolderScanner()],
   server: { open: true, port: 5173 },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
