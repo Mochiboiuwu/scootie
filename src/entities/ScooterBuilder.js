@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as MAT from '../render/materials.js';
 import { buildKukirinG2 } from './models/kukirinG2.js';
+import { buildKukirinG4 } from './models/kukirinG4.js';
 
 /** Handgebaute Modelle. Arcade-Scooter nutzen den Bausatz darunter. */
-const NAMED_BUILDERS = { kukirinG2: buildKukirinG2 };
+const NAMED_BUILDERS = { kukirinG2: buildKukirinG2, kukirinG4: buildKukirinG4 };
 
 /**
  * Baut einen E-Scooter aus Primitiven zusammen.

@@ -204,8 +204,125 @@ export const KUKIRIN_G2 = {
   paints: ['#1a1c1f', '#c8102e', '#2f4f8f', '#d8d8d8'],
 };
 
+/**
+ * Kukirin G4 — grosse Schwester des G2, gleiches Chassis (siehe
+ * kukirinG4.js: das 3D-Modell ist der G2, gleichmaessig um den Faktor
+ * 1,1 skaliert statt neu gebaut — exakt das Verhaeltnis von 11" zu 10"
+ * Reifen, damit sichtbares Rad und physikalischer wheelR zueinander passen).
+ *
+ * Datenblatt "60V 2000W" ist wie beim G2 die Marketingzahl, nicht die
+ * reale Achsleistung -- die ergibt sich unten aus Spannung x Strom x
+ * Wirkungsgrad, genau wie beim G2 (dort 1200 W real aus "800 W" Angabe).
+ */
+export const KUKIRIN_G4_TECH = {
+  modelYear: 2025,
+
+  // ---- Motor ----
+  motorNominalW: 1200,
+  motorPeakW: 1900,
+  motorPos: 'rear',
+  // Niedriger als beim G2 (0.408): mehr Drehzahl pro Volt, zusammen mit der
+  // hoeheren Packspannung ergibt das die deutlich hoehere Endgeschwindigkeit.
+  motorKe: 0.3,
+  motorOhm: 0.1,
+  maxTorqueNm: 55,
+  driveEfficiency: 0.9,
+  idleW: 30,
+  regenAmps: 30, // bessere E-ABS als der G2
+
+  // ---- Akku ----
+  cells: 16,            // 16S = 59,2 V nominal, 67,2 V voll, 48 V leer ("60V")
+  capacityAh: 24,        // deutlich groesserer Akku als der G2
+  internalOhm: 0.07,     // hochwertigere Zellen als der G2 -> weniger Einbruch
+  polarOhm: 0.03,
+  polarTau: 9,
+
+  // ---- Fahrwiderstand ----
+  weightKg: 32,          // schwerer: groesserer Akku, Motor, Rahmen
+  riderKg: 75,
+  rollingCrr: 0.014,     // 11-Zoll rollen minimal besser als die 10-Zoll des G2
+  cd: 1.05,
+  frontalAreaM2: 0.58,
+
+  // ---- Fahrwerk / Federung ----
+  // Steifer und mit mehr Federweg als der G2 -- schwereres Fahrzeug,
+  // hoehere Belastung beim Bremsen/Landen.
+  frontWeightFrac: 0.42,
+  cgHeightM: 0.78,
+  travelFrontM: 0.06,
+  travelRearM: 0.085,
+  springRateFrontNpm: 34000,
+  springRateRearNpm: 36000,
+  damperFrontNspm: 460,
+  damperRearNspm: 520,
+
+  // ---- Rest ----
+  maxLoadKg: 150,
+  wheelInch: 11,
+  tubeless: true,
+  brakeType: 'techDiscHyd',   // hydraulisch statt mechanisch -- bessere Bremsen
+  brakeFront: true,
+  brakeRear: true,
+  // Kraeftiger als der G2-Standardwert (0.47 fuer Scheibe vorn+hinten):
+  // hydraulische Doppelscheibe bremst spuerbar haerter.
+  brakeG: 0.56,
+  suspension: 'techSpringBoth',
+  rangeKm: 78,
+
+  displayTopKmh: 74,
+  displayAtRealKmh: 65,
+
+  // Geometrie: G2-Chassis, 1,1x skaliert (siehe kukirinG4.js)
+  wheelbase: 1.056,
+  deckH: 0.242,
+  barW: 0.66,
+  barH: 1.375,
+
+  levels: [
+    { id: 'walk', amps: 5, topKmh: 6 },
+    { id: 'eco', amps: 14, topKmh: 28 },
+    { id: 'drive', amps: 24, topKmh: 45 },
+    /* Wie beim G2 riegelt der Controller unter dem ab, was der Antrieb
+       eigentlich hergeben wuerde -- deshalb bleibt trotz 2000 W Datenblatt
+       Luft nach oben, die ein anderer Controller freischalten koennte. */
+    { id: 'sport', amps: 40, topKmh: 65 },
+  ],
+
+  grip: 1.12,
+  steerMax: 0.66,
+  steerFalloff: 3.1,
+  // Schwerer als der G2 -> ein Wheelie will bewusst etwas mehr Nachdruck.
+  wheelieEase: 0.72,
+};
+
+const g4 = deriveFromTech(KUKIRIN_G4_TECH);
+
+export const KUKIRIN_G4 = {
+  id: 'kukirin-g4',
+  name: 'Kukirin G4',
+  category: 'semi',
+  builder: 'kukirinG4',
+  tech: KUKIRIN_G4_TECH,
+  derived: g4.derived,
+  tag: {
+    de: 'Grosse Schwester des G2. 60V-Pack, 11"-Reifen, hydraulische Bremsen.',
+    en: 'The G2\'s big sister. 60V pack, 11" tires, hydraulic brakes.',
+  },
+  stats: g4.stats,
+  modes: g4.modes,
+  dual: null,
+  style: {
+    deckLen: 0.66, deckW: 0.2, barW: 0.66, stemH: 1.25,
+    wheelW: 0.075, fatTire: false, dualMotor: false, suspension: true,
+    discBrake: true, ledStrip: false, fenderFront: true, basket: false,
+    frame: '#14161a', accent: '#2f6bff', deckColor: '#141619',
+  },
+  paints: ['#14161a', '#2f6bff', '#1f7a4a', '#c8102e', '#d8d8d8'],
+};
+
 export const SCOOTERS = [
   KUKIRIN_G2,
+  KUKIRIN_G4,
   {
     id: 'vento',
     name: 'Vento City 500',
