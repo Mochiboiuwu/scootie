@@ -34,5 +34,13 @@ export function buildKukirinG4(paintColor, opts = {}) {
      Pivot relativ zum root), deshalb hier explizit mitskalieren --
      sonst sitzen die Raeder am falschen Abstand zur Pivot-Achse. */
   m.wheelbase *= G4_SCALE;
+
+  // Hinteres Schutzblech runter -- der G4 faehrt ohne.
+  if (m.parts?.fenderRear) {
+    m.parts.fenderRear.parent?.remove(m.parts.fenderRear);
+    delete m.parts.fenderRear;
+  }
+  m.hitboxes = m.hitboxes.filter((h) => h.id !== 'fenderRear');
+
   return m;
 }
