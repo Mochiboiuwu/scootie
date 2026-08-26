@@ -12,6 +12,7 @@ import { Environment } from '../world/Sky.js';
 import { Weather } from '../world/Weather.js';
 import { Player } from '../entities/Player.js';
 import { SCOOTERS, findScooter } from '../entities/scooterDefs.js';
+import { buildScooter } from '../entities/ScooterBuilder.js';
 import { HUD } from '../ui/HUD.js';
 import { Menu } from '../ui/Menu.js';
 import { i18n } from '../i18n/index.js';
@@ -100,6 +101,20 @@ export class Game {
     this.showcasePos = new THREE.Vector3(TILE * 0.5, 0, TILE * 0.5 - ROAD_HALF - 3);
     this.player.physics.reset(this.showcasePos.clone(), Math.PI * 0.85);
     this.player.physics.pos.y = this.city.groundHeight(this.showcasePos.x, this.showcasePos.z);
+
+    /* DEV: statisches G2 direkt neben dem Spawn, zum Groessenvergleich mit
+       dem G4 (oder was sonst gerade eingestellt ist). Rein dekorativ, keine
+       Physik -- einfach wieder entfernen, sobald der Vergleich nicht mehr
+       gebraucht wird. */
+    const refDef = SCOOTERS.find((s) => s.id === 'kukirin-g2');
+    if (refDef) {
+      const ref = buildScooter(refDef, refDef.paints[0], { shadows: settings.shadows });
+      const rx = this.showcasePos.x + 1.9;
+      const rz = this.showcasePos.z;
+      ref.group.position.set(rx, this.city.groundHeight(rx, rz), rz);
+      ref.group.rotation.y = Math.PI * 0.85;
+      this.scene.add(ref.group);
+    }
 
     this.env.update(0, this.player.physics.pos);
     this.city.setNight(this.env.night);
