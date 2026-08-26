@@ -1,28 +1,42 @@
 import { buildKukirinG2 } from './kukirinG2.js';
 
 /**
- * Kukirin G4 — grosse Schwester des G2, gleiches Chassis.
+ * Kukirin G4 — grosse Schwester des G2, gleiches Chassis, aber bulliger:
+ * Deck/Rahmen ein Stueck breiter, deutlich hoeher, Reifen zusaetzlich extra
+ * breit, Schwingen in der Ruhelage steiler.
  *
  * Die G2-Geometrie ist kein parametrisches Modell, sondern hunderte einzeln
- * von Referenzfotos abgemessene, absolute Koordinaten (Rahmenwinkel,
- * Federposition, Schwingenpunkte). Die Konstanten oben in kukirinG2.js
- * (R, WB, DECK_L, ...) einfach zu aendern wuerde dieses Gefuege zerreissen,
- * ohne alle abhaengigen Einzelmasse mitzuziehen.
+ * von Referenzfotos abgemessene, absolute Koordinaten. Die Konstanten oben
+ * in kukirinG2.js (R, WB, DECK_L, ...) einfach zu aendern wuerde dieses
+ * Gefuege zerreissen, ohne alle abhaengigen Einzelmasse mitzuziehen.
  *
- * Sauberer: die komplette, fertige Baugruppe gleichmaessig skalieren --
- * das haelt jede innere Relation exakt (echtes 3D-Standardverfahren fuer
- * "gleiches Fahrzeug, groesser"). Der Faktor ist bewusst identisch mit dem
- * Verhaeltnis 11"/10" Reifen (SCALE = 1.1), damit das sichtbare Rad exakt
- * zum physikalischen wheelR (aus tech.wheelInch=11 abgeleitet) passt --
- * siehe KUKIRIN_G4_TECH.wheelbase in scooterDefs.js, die ebenfalls mit
- * diesem Faktor aus dem G2-Wert (0.96) skaliert wurde.
+ * Sauberer: die fertige Baugruppe NICHT-gleichmaessig skalieren (echtes
+ * 3D-Standardverfahren, haelt jede innere Relation exakt) -- mit einer
+ * Ausnahme fuer die Raeder, die eine eigene, kompensierte Extra-Skalierung
+ * bekommen, damit sie trotz der ungleichen Hoehen-Skalierung des
+ * Gesamtmodells rund bleiben (nicht oval werden).
  */
-export const G4_SCALE = 1.1;
+// x = Breite, y = Hoehe, z = Laenge/Radstand. z bestimmt zugleich den
+// sichtbaren Radradius (siehe wheelRadiusScale) und muss darum exakt dem
+// Verhaeltnis 11"/10" (= wheelR aus tech.wheelInch=11) entsprechen, sonst
+// schwebt das Rad ueber oder steckt im Boden.
+export const G4_SCALE = { x: 1.15, y: 1.22, z: 1.1 };
+// Zusaetzliche, nur auf die Raeder wirkende Breiten-Skalierung (Reifen
+// sollen sichtbar breiter sein als Deck/Rahmen, nicht im selben Mass).
+const WHEEL_EXTRA_WIDTH = 1.25;
+// Rundheit der Raeder erhalten: y wird lokal so gegen-skaliert, dass die
+// tatsaechliche Hoehen-/Tiefen-Ausdehnung des Rads am Ende genau
+// G4_SCALE.z entspricht (der Referenzwert, an dem auch wheelR haengt) --
+// sonst wuerden die Raeder durch G4_SCALE.y != G4_SCALE.z oval.
+const WHEEL_ROUNDNESS_FIX = G4_SCALE.z / G4_SCALE.y;
 
 export function buildKukirinG4(paintColor, opts = {}) {
   const m = buildKukirinG2(paintColor, opts);
-  m.group.scale.setScalar(G4_SCALE);
+  m.group.scale.set(G4_SCALE.x, G4_SCALE.y, G4_SCALE.z);
   m.group.name = 'kukirin-g4';
+  m.wheelF.scale.set(WHEEL_EXTRA_WIDTH, WHEEL_ROUNDNESS_FIX, 1);
+  m.wheelR.scale.set(WHEEL_EXTRA_WIDTH, WHEEL_ROUNDNESS_FIX, 1);
+
   /* Alles andere im Rueckgabeobjekt (gripX, barY/barLocalY, hitboxes, ...)
      lebt in den lokalen, UNSKALIERTEN Koordinaten des G2-Modells und wird
      an anderer Stelle ueber die echte 3D-Matrix des jeweiligen Knotens
@@ -33,7 +47,13 @@ export function buildKukirinG4(paintColor, opts = {}) {
      Zahl AUSSERHALB der skalierten Gruppen-Hierarchie (positioniert den
      Pivot relativ zum root), deshalb hier explizit mitskalieren --
      sonst sitzen die Raeder am falschen Abstand zur Pivot-Achse. */
-  m.wheelbase *= G4_SCALE;
+  m.wheelbase *= G4_SCALE.z;
+
+  /* Schwingen in der Ruhelage steiler als beim G2: Player.js addiert diese
+     Werte optional auf den animierten Einfederungswinkel drauf (siehe
+     dort) -- rein optisch, die Federungsphysik selbst (Federweg/-haerte)
+     bleibt unangetastet, nur die Grundstellung wirkt aufrechter/bulliger. */
+  m.restSwingAngle = { front: -0.09, rear: 0.11 };
 
   // Hinteres Schutzblech runter -- der G4 faehrt ohne.
   if (m.parts?.fenderRear) {

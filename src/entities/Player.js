@@ -283,7 +283,11 @@ export class Player {
       const travelR = susp.travelRearM || 0;
       const fFrac = travelF > 0 ? THREE.MathUtils.clamp(p.frontSusp / travelF, 0, 1) : 0;
       const rFrac = travelR > 0 ? THREE.MathUtils.clamp(p.rearSusp / travelR, 0, 1) : 0;
-      const fAngle = -SUSP_MAX_ANGLE_FRONT * fFrac;
+      // Optionaler Ruhewinkel-Zuschlag pro Modell (z.B. G4: steilere
+      // Schwingen-Grundstellung, rein optisch) -- addiert sich auf den
+      // animierten Einfederungswinkel drauf, 0 wenn nicht gesetzt.
+      const restTilt = m.restSwingAngle || { front: 0, rear: 0 };
+      const fAngle = -SUSP_MAX_ANGLE_FRONT * fFrac + restTilt.front;
       /* Nachgerechnet statt geraten: das Rad haengt lokal bei (y=-0.023,
          z=-0.185) relativ zum Drehpunkt. Eine Drehung um +winkel verschiebt
          y um +0.185*sin(winkel) — also nach OBEN, Richtung Rahmen, das ist
@@ -291,7 +295,7 @@ export class Player {
          beim Einfedern nach unten sacken statt hochzuziehen) — das war die
          Ursache fuer den "Deck und Schwinge verschmelzen"-Effekt bei grossem
          Winkel: nicht die Richtung war falsch, der Winkel war nur zu gross. */
-      const rAngle = SUSP_MAX_ANGLE_REAR * rFrac;
+      const rAngle = SUSP_MAX_ANGLE_REAR * rFrac + restTilt.rear;
       const fs = m.suspension.front;
       const rs = m.suspension.rear;
       fs.pivot.rotation.x = fAngle;
