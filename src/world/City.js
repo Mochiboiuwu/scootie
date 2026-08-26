@@ -560,9 +560,18 @@ export class City {
   buildLots(b, ix0, iz0, ix1, iz1, facadeGeos, shopGeos, roofGeos, concreteGeos, r) {
     concreteGeos.push(flatQuad(ix0, iz0, ix1, iz1, CURB_H + 0.004, 5));
 
-    // Innenflaeche in 2x2 .. 3x3 Parzellen teilen
-    const nx = r() < 0.55 ? 2 : 3;
-    const nz = r() < 0.55 ? 2 : 3;
+    // Innenflaeche in 1x1 .. 4x4 Parzellen teilen -- breiter gestreut als
+    // vorher (nur 2x2/3x3), damit nicht jeder Block im selben "Korn"
+    // bebaut wirkt: mal ein einzelnes grosses Gebaeude, mal viele kleine.
+    const pick = () => {
+      const v = r();
+      if (v < 0.12) return 1;
+      if (v < 0.55) return 2;
+      if (v < 0.88) return 3;
+      return 4;
+    };
+    const nx = pick();
+    const nz = pick();
     const gapMin = 1.4;
     const W = (ix1 - ix0) / nx;
     const D = (iz1 - iz0) / nz;
@@ -656,13 +665,15 @@ export class City {
     concreteGeos.push(flatQuad(ix0, b.cz - pw / 2, ix1, b.cz + pw / 2, CURB_H + 0.012, 4));
     b.trees = [];
     const r = this.rng;
-    const count = Math.round(16 * this.propScale);
+    const count = Math.round(26 * this.propScale); // war 16 -- wirkte kahl
     for (let i = 0; i < count; i++) {
       const x = THREE.MathUtils.lerp(ix0 + 3, ix1 - 3, r());
       const z = THREE.MathUtils.lerp(iz0 + 3, iz1 - 3, r());
       if (Math.abs(x - b.cx) < 3 || Math.abs(z - b.cz) < 3) continue;
       b.trees.push([x, z]);
-      this.addCircle(x, z, 0.55, CURB_H + 5, false);
+      // Collider wird zentral in buildProps() gesetzt (dort mit dem
+      // korrekten, an den Stammradius angepassten Wert) -- hier nicht
+      // nochmal doppelt und zu gross registrieren.
     }
     b.benches = [];
     for (let i = 0; i < 4; i++) {
@@ -877,7 +888,7 @@ export class City {
 
     /* ---- Laternen entlang aller Strassen ---- */
     const lampT = [];
-    const spacing = 34;
+    const spacing = 24; // dichter als vorher (war 34) -- wirkte zu leer
     for (let k = -BLOCK_R; k <= BLOCK_R; k++) {
       const c = k * TILE;
       for (let p = -GRID_MAX + 18; p <= GRID_MAX - 18; p += spacing) {
@@ -924,7 +935,7 @@ export class City {
       const c = k * TILE;
       for (let p = -GRID_MAX + 34; p <= GRID_MAX - 34; p += spacing) {
         if (City.roadDist(p) < ROAD_HALF + 6) continue;
-        if (r() > 0.55 * S) continue;
+        if (r() > 0.8 * S) continue; // war 0.55 -- deutlich mehr Strassenbaeume
         for (const s of [-1, 1]) {
           const x = p + 17;
           const z = c + s * (ROAD_HALF + 1.9);
@@ -978,7 +989,7 @@ export class City {
         [b.cx, b.cz + half - 2.6, 1, 0],
       ];
       for (const [ex, ez, dx, dz] of edges) {
-        const n = Math.round(5 * S);
+        const n = Math.round(8 * S); // war 5 -- mehr Strassenmoebel
         for (let i = 0; i < n; i++) {
           const t = THREE.MathUtils.lerp(-half + 8, half - 8, r());
           const x = ex + dx * t;
@@ -1052,7 +1063,7 @@ export class City {
       for (let p = -GRID_MAX + 24; p <= GRID_MAX - 24; p += 6.2) {
         if (City.roadDist(p) < ROAD_HALF + 8) continue;
         for (const s of [-1, 1]) {
-          if (r() > 0.42 * S) continue;
+          if (r() > 0.6 * S) continue; // war 0.42 -- mehr geparkte Autos
           // horizontal
           // Modell ist intern laengs entlang Z gebaut (rotateY(PI/2) in
           // parkedCar()) -- fuer eine Reihe entlang X braucht es deshalb
