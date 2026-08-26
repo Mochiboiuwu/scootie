@@ -11,11 +11,6 @@ import { scrapeAngle } from './hitboxes.js';
    unterschiedlichen Schwingengeometrie in entgegengesetzte Richtungen. */
 const SUSP_MAX_ANGLE_FRONT = 0.22;
 const SUSP_MAX_ANGLE_REAR = 0.3;
-const G_REAL = 9.81;
-/* Uebertreibt, wie stark Abweichungen von der Ruhelast das ganze Chassis
-   heben/senken/neigen (siehe Kommentar weiter unten bei suspPitch). */
-const SUSP_VISUAL_GAIN = 3.0;
-
 const _suspAxis = new THREE.Vector3(1, 0, 0);
 const _suspUp = new THREE.Vector3(0, 1, 0);
 const _suspRotated = new THREE.Vector3();
@@ -65,6 +60,11 @@ export class Player {
     this._footL = new THREE.Vector3();
     this._footR = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
+    // Geglaetteter Wert der Rad-Neigung (siehe update()) -- Strasse/Gehweg
+    // kennt nur zwei diskrete Hoehen, der rohe Zielwinkel springt also
+    // instantan zwischen 0 und dem vollen Wert. Ungeglaettet sah das wie
+    // ein vorgefertigter Sprung aus statt einem freien, fliessenden Kippen.
+    this._slopePitch = 0;
 
     this.buildSpray();
   }
@@ -229,12 +229,32 @@ export class Player {
 
     const crashLean = p.crashed ? p.crashRoll * THREE.MathUtils.clamp(1.6 - p.crashTimer, 0, 1) : 0;
     let pitchX = -p.pitch;
-    // Bodenneigung (Rampen/Treppen) einrechnen
-    if (p.onGround) {
-      const n = p.groundNormal;
-      const slopeF = Math.atan2(-(n.x * Math.sin(p.yaw) + n.z * Math.cos(p.yaw)), n.y);
-      pitchX += THREE.MathUtils.clamp(slopeF, -0.5, 0.5);
+    /* Chassis-Neigung aus den zwei echten Radkontaktpunkten (ScooterPhysics
+       sample sie mit dem echten Radstand ab, nicht mit einem beliebigen
+       Fenster) -- dadurch stimmt der Winkel automatisch sowohl auf Rampen
+       als auch beim "Spagat" ueber eine Kante (Vorderrad auf dem
+       Bordstein, Hinterrad noch auf der Strasse): der Roller steht dann
+       frei in genau dem Winkel, den die beiden Radhoehen hergeben, statt
+       stur gerade zu bleiben. Die alte Abtastung mit festem 1,2m-Fenster
+       (city.surfaceNormal) unterschied nicht zwischen einer echten Rampe
+       und einer scharfen Stufe und log deshalb bei jedem Bordstein. */
+    let slopeTarget = 0;
+    if (p.onGround && p._ghFront != null && p._ghRear != null && p.s.wheelbase) {
+      // Steht das Vorderrad hoeher (Bordstein, Rampe hoch), muss die Nase
+      // sichtbar HOCH gehen -- das ist NEGATIVES pitchX (siehe "Nase hebt
+      // sich" bei p.pitch oben, hier fest an derselben Konvention
+      // ausgerichtet und tatsaechlich verifiziert, nicht nur vermutet).
+      slopeTarget = THREE.MathUtils.clamp(Math.atan2(p._ghRear - p._ghFront, p.s.wheelbase), -0.5, 0.5);
     }
+    /* Geglaettet statt roh uebernommen: Strasse/Gehweg kennt nur zwei
+       diskrete Hoehen, der Zielwinkel springt also instantan zwischen 0 und
+       vollem Wert, sobald ein Rad die Kante quert. Ungeglaettet sah das wie
+       ein vorgefertigter Sprung aus -- mit dieser Angleichung kippt der
+       Roller sichtbar und fliessend rein/raus, bleibt aber weiterhin ein
+       freier, aus den echten Radhoehen berechneter Wert (keine feste
+       Animation). ~0.17s bis 63% Annaeherung. */
+    this._slopePitch += (slopeTarget - this._slopePitch) * Math.min(1, dt * 6);
+    pitchX += this._slopePitch;
     this.rollGroup.rotation.z = p.roll + crashLean;
     this.pivot.rotation.x = pitchX;
 
@@ -279,34 +299,16 @@ export class Player {
       updateShock(fs.shock, fs.shockTop, fs.shockBotLocal, fs.pivot.position, fAngle, fs.shockLen0);
       updateShock(rs.shock, rs.shockTop, rs.shockBotLocal, rs.pivot.position, rAngle, rs.shockLen0);
 
-      /* Ohne das hier schwingt nur das Rad am Chassis, aber das Chassis
-         selbst bleibt stocksteif in der Luft haengen — sieht falsch aus,
-         weil ein echtes Fahrzeug beim Einfedern insgesamt tiefer sackt UND
-         sich neigt (Bremsnicken/Kavalierstart). Referenzpunkt ist die
-         Ruhelast-Einfederung (Fahrergewicht allein, keine Bremsen/Wheelie/
-         Stoss) — an der bewegt sich das Chassis nicht zusaetzlich, nur
-         Abweichungen davon tun es. SUSP_VISUAL_GAIN uebertreibt bewusst:
-         echte Federwege sind wenige mm, aus normaler Spielkamera-Distanz
-         praktisch unsichtbar — hier geht es um lesbares Spielgefuehl, nicht
-         um massstabsgetreue Physik (genau wie SUSP_MAX_ANGLE_* oben). */
-      const restFront = (susp.frontWeightFrac * p.s.mTotal * G_REAL) / susp.springRateFrontNpm;
-      const restRear = ((1 - susp.frontWeightFrac) * p.s.mTotal * G_REAL) / susp.springRateRearNpm;
-      const devFront = p.frontSusp - restFront;
-      const devRear = p.rearSusp - restRear;
-      /* Hart gedeckelt: die Neigung kennt den Boden nicht, ein zu grosser
-         Wert liess die Front sichtbar in den Asphalt einschlagen. Die
-         Schwingen (oben) tragen den Hauptteil des sichtbaren Einfederns
-         und beruehren den Boden nie falsch — das Chassis hier ist nur ein
-         kleiner, sicher begrenzter Zusatzakzent. */
-      const frameDrop = THREE.MathUtils.clamp(-0.5 * (devFront + devRear) * SUSP_VISUAL_GAIN, -0.012, 0.012);
+      /* Karosserie haengt sichtbar hinter den Raedern nach: chassisRefY ist
+         eine langsam nachgezogene Kopie von physics.pos.y (siehe
+         ScooterPhysics) -- die Raeder/Wurzel bleiben exakt am Boden
+         (pos.y), aber diese Referenz braucht ein paar Zehntelsekunden zum
+         Aufholen. Die Differenz ist genau die sichtbare "Karosserie haengt
+         relativ zu den bodenfolgenden Raedern nach"-Bewegung: springt
+         pos.y ueber eine Kante, zeigt sich das hier deutlich, klingt dann
+         sichtbar ab -- ohne dass je ein Rad im Boden verschwindet. */
+      const frameDrop = THREE.MathUtils.clamp(p.chassisRefY - p.pos.y, -0.12, 0.12);
       m.group.position.y = this.modelBaseY + frameDrop;
-      /* Bremsnicken als eigene Rotation um die Hinterachse (this.pivot)
-         wieder raus: bei nur 2 Grad wanderte die Front — fast einen ganzen
-         Radstand vom Drehpunkt entfernt — schon mehrere Zentimeter nach
-         unten und schlug sichtbar durch den Asphalt. Die Schwingen oben
-         zeichnen das Nicken bereits geometrisch sauber (sie drehen um
-         einen festen Punkt direkt am Rad, nicht um die halbe Fahrzeuglaenge
-         entfernt) — dafuer reicht das reine Heben/Senken hier. */
     }
 
     // Licht
@@ -422,9 +424,13 @@ export class Player {
     if (this.rider) this.rider.root.visible = v;
   }
 
-  /** Punkt, dem die Kamera folgt (Brusthoehe). */
+  /** Punkt, dem die Kamera folgt (Brusthoehe). Nutzt bewusst die geglaettete
+   * chassisRefY statt physics.pos.y direkt -- sonst holt die Kamera die neue,
+   * absichtlich weiche Federungsbewegung sofort wieder ein und man sieht sie
+   * am Bildschirm praktisch nicht mehr. Das sichtbare Chassis (this.root)
+   * benutzt weiterhin physics.pos.y direkt, mit voller Federbewegung. */
   focusPoint(out = new THREE.Vector3()) {
-    return out.set(this.physics.pos.x, this.physics.pos.y + 1.05, this.physics.pos.z);
+    return out.set(this.physics.pos.x, this.physics.chassisRefY + 1.05, this.physics.pos.z);
   }
 
   /**

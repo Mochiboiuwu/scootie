@@ -141,6 +141,10 @@ export class City {
   groundInfo(x, z) {
     let h;
     let type;
+    // isRamp ist eine reine Geometrie-Aussage (durchgehende Neigung),
+    // getrennt von `type` (Material fuer Grip/Optik) -- eine Rampe traegt
+    // meist surface:'plaza', type waere sonst nie 'ramp' zu erkennen.
+    let isRamp = false;
     if (Math.abs(x) > GRID_MAX + WALK + ROAD_HALF || Math.abs(z) > GRID_MAX + WALK + ROAD_HALF) {
       h = CURB_H;
       type = 'grass';
@@ -168,10 +172,11 @@ export class City {
         if (fh > h) {
           h = fh;
           type = f.surface || f.type;
+          isRamp = f.type === 'ramp';
         }
       }
     }
-    return { h, type };
+    return { h, type, isRamp };
   }
 
   groundHeight(x, z) {
@@ -226,6 +231,13 @@ export class City {
     out.nz = 0;
     out.hit = false;
     out.hard = false;
+    // Staerkste Ueberlappung gewinnt statt Summe ueber alle Treffer --
+    // sonst koennen sich Schubvektoren benachbarter Collider gegenseitig
+    // aufheben (z.B. zwei Autos nebeneinander) und der Scooter rutscht
+    // durch den Spalt. Aufruferseitig wird collide() mehrfach nacheinander
+    // aufgerufen, um auch aus mehreren gleichzeitig ueberlappenden
+    // Hindernissen sauber herausgeschoben zu werden.
+    let bestPen = -Infinity;
     const cx = Math.floor(x / COL_CELL);
     const cz = Math.floor(z / COL_CELL);
     for (let ix = cx - 1; ix <= cx + 1; ix++) {
@@ -234,32 +246,33 @@ export class City {
         if (!list) continue;
         for (const c of list) {
           if (y > c.top - 0.12) continue; // drueber weg gesprungen
+          let nx, nz, pen;
           if (c.kind === 'box') {
             const qx = Math.max(c.x0, Math.min(x, c.x1));
             const qz = Math.max(c.z0, Math.min(z, c.z1));
-            let dx = x - qx;
-            let dz = z - qz;
-            let d2 = dx * dx + dz * dz;
+            const dx = x - qx;
+            const dz = z - qz;
+            const d2 = dx * dx + dz * dz;
             if (d2 > radius * radius) continue;
-            let d = Math.sqrt(d2);
+            const d = Math.sqrt(d2);
             if (d < 1e-5) {
-              // Mittelpunkt im Inneren: zur naechsten Kante schieben
+              // Mittelpunkt im Inneren: zur naechsten Kante schieben.
+              // nx/nz hier direkt setzen (schon Einheitsvektoren) statt
+              // durch d zu teilen -- d ist hier ~0, eine Division haette
+              // einen riesigen Schubvektor erzeugt und den Scooter
+              // quer ueber die Karte katapultiert.
               const l = x - c.x0, r = c.x1 - x, b = z - c.z0, t = c.z1 - z;
               const m = Math.min(l, r, b, t);
-              if (m === l) { dx = -1; dz = 0; d = 0.001; }
-              else if (m === r) { dx = 1; dz = 0; d = 0.001; }
-              else if (m === b) { dx = 0; dz = -1; d = 0.001; }
-              else { dx = 0; dz = 1; d = 0.001; }
+              if (m === l) { nx = -1; nz = 0; }
+              else if (m === r) { nx = 1; nz = 0; }
+              else if (m === b) { nx = 0; nz = -1; }
+              else { nx = 0; nz = 1; }
+              pen = radius + m;
+            } else {
+              nx = dx / d;
+              nz = dz / d;
+              pen = radius - d;
             }
-            const nx = dx / d;
-            const nz = dz / d;
-            const pen = radius - d;
-            out.px += nx * pen;
-            out.pz += nz * pen;
-            out.nx += nx;
-            out.nz += nz;
-            out.hit = true;
-            if (c.hard) out.hard = true;
           } else {
             const dx = x - c.x;
             const dz = z - c.z;
@@ -267,23 +280,21 @@ export class City {
             const d2 = dx * dx + dz * dz;
             if (d2 > rr * rr) continue;
             const d = Math.max(0.001, Math.sqrt(d2));
-            const nx = dx / d;
-            const nz = dz / d;
-            const pen = rr - d;
-            out.px += nx * pen;
-            out.pz += nz * pen;
-            out.nx += nx;
-            out.nz += nz;
-            out.hit = true;
-            if (c.hard) out.hard = true;
+            nx = dx / d;
+            nz = dz / d;
+            pen = rr - d;
+          }
+          out.hit = true;
+          if (pen > bestPen) {
+            bestPen = pen;
+            out.px = nx * pen;
+            out.pz = nz * pen;
+            out.nx = nx;
+            out.nz = nz;
+            out.hard = c.hard;
           }
         }
       }
-    }
-    if (out.hit) {
-      const l = Math.hypot(out.nx, out.nz) || 1;
-      out.nx /= l;
-      out.nz /= l;
     }
     return out;
   }
@@ -918,17 +929,20 @@ export class City {
           const x = p + 17;
           const z = c + s * (ROAD_HALF + 1.9);
           treeT[Math.floor(r() * 3)].push(M(x, CURB_H, z, r() * 6.28, 0.85 + r() * 0.4));
-          this.addCircle(x, z, 0.45, 6, false);
+          this.addCircle(x, z, 0.24, 6, false);
           const vx = c + s * (ROAD_HALF + 1.9);
           const vz = p + 17;
           treeT[Math.floor(r() * 3)].push(M(vx, CURB_H, vz, r() * 6.28, 0.85 + r() * 0.4));
-          this.addCircle(vx, vz, 0.45, 6, false);
+          this.addCircle(vx, vz, 0.24, 6, false);
         }
       }
     }
     for (const b of this.blocks) {
       if (!b.trees) continue;
-      for (const [x, z] of b.trees) treeT[Math.floor(r() * 3)].push(M(x, CURB_H, z, r() * 6.28, 0.9 + r() * 0.6));
+      for (const [x, z] of b.trees) {
+        treeT[Math.floor(r() * 3)].push(M(x, CURB_H, z, r() * 6.28, 0.9 + r() * 0.6));
+        this.addCircle(x, z, 0.3, 6, false);
+      }
     }
     treeT.forEach((t, i) => inst(treeSets[i], t, true));
 
@@ -946,7 +960,13 @@ export class City {
       if (b.benches) {
         for (const [x, z, ry] of b.benches) {
           benchT.push(M(x, CURB_H, z, ry));
-          this.addBox(x - 1, z - 0.4, x + 1, z + 0.4, CURB_H + 0.9, false);
+          // Collider muss der Drehung folgen (ry ist 0 oder 90°) -- sonst
+          // steht die Box quer zur sichtbaren Bank, genau wie beim
+          // Auto-Rotationsbug oben.
+          const rotated = Math.abs(ry) > 0.01;
+          const hx = rotated ? 0.3 : 0.95;
+          const hz = rotated ? 0.95 : 0.3;
+          this.addBox(x - hx, z - hz, x + hx, z + hz, CURB_H + 0.9, false);
         }
       }
       // entlang der Blockkanten
@@ -970,7 +990,7 @@ export class City {
             this.addCircle(x, z, 0.3, CURB_H + 0.9, false);
           } else if (roll < 0.34) {
             benchT.push(M(x, CURB_H, z, ry));
-            this.addBox(x - (dx ? 1 : 0.4), z - (dx ? 0.4 : 1), x + (dx ? 1 : 0.4), z + (dx ? 0.4 : 1), CURB_H + 0.9, false);
+            this.addBox(x - (dx ? 0.95 : 0.3), z - (dx ? 0.3 : 0.95), x + (dx ? 0.95 : 0.3), z + (dx ? 0.3 : 0.95), CURB_H + 0.9, false);
           } else if (roll < 0.46) {
             hydT.push(M(x, CURB_H, z, r() * 6.28));
             this.addCircle(x, z, 0.18, CURB_H + 0.8, false);
@@ -1034,16 +1054,21 @@ export class City {
         for (const s of [-1, 1]) {
           if (r() > 0.42 * S) continue;
           // horizontal
+          // Modell ist intern laengs entlang Z gebaut (rotateY(PI/2) in
+          // parkedCar()) -- fuer eine Reihe entlang X braucht es deshalb
+          // eine 90°-Drehung, nicht 0/180° (das liesse es quer zur
+          // Fahrbahn stehen, um 90° verdreht zum Collider darunter).
           const x = p;
           const z = c + s * (ROAD_HALF - 1.25);
-          carT.push(M(x, 0, z, s > 0 ? Math.PI : 0));
+          carT.push(M(x, 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2));
           carC.push(new THREE.Color(palette[Math.floor(r() * palette.length)]));
           this.addBox(x - 2.2, z - 0.95, x + 2.2, z + 0.95, 1.45, true);
           if (r() > 0.5) continue;
-          // vertikal
+          // vertikal -- hier andersrum: Modell ist schon laengs Z gebaut,
+          // fuer eine Reihe entlang Z braucht es also KEINE 90°-Drehung.
           const vx = c + s * (ROAD_HALF - 1.25);
           const vz = p;
-          carT.push(M(vx, 0, vz, s > 0 ? -Math.PI / 2 : Math.PI / 2));
+          carT.push(M(vx, 0, vz, s > 0 ? Math.PI : 0));
           carC.push(new THREE.Color(palette[Math.floor(r() * palette.length)]));
           this.addBox(vx - 0.95, vz - 2.2, vx + 0.95, vz + 2.2, 1.45, true);
         }

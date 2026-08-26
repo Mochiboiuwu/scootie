@@ -22,6 +22,13 @@ const SCRAPE_LIMIT = 0.14;
 /* Jenseits davon liegt der Schwerpunkt hinter der Achse und keine
    Gewichtsverlagerung holt den Scooter noch zurueck (rad, exakt 100 Grad). */
 const TIP_OVER = 1.745;
+/* Wie tief die Bodenhoehe unter der aktuellen Position abfallen darf, ohne
+   dass der Scooter den Bodenkontakt verliert (Bordstein runter, einzelne
+   Stufe). Groesser als 0.03, damit ein normaler Bordstein (CURB_H) als
+   Stufe-runter-Ruck behandelt wird statt als kurzer Falltakt, bei dem die
+   Federung mangels Last komplett entspannt und die ganze Kante "weggleitet"
+   wirkt. Eine ganze Treppe oder Kante bleibt weiterhin echtes Airtime. */
+const STEP_DOWN_TOLERANCE = 0.22;
 
 export const SURFACE_GRIP = {
   road: 1.0,
@@ -152,7 +159,11 @@ export class ScooterPhysics {
     this.polV = 0;
     this.slip = 0;
     this.surface = 'road';
+    this.onRamp = false;
     this.groundNormal = new THREE.Vector3(0, 1, 0);
+    this._rampClimbRate = 0;
+    this._prevGh = null;
+    this._bumpCd = 0;
     this.jolt = 0;
     this.lastSafe = pos.clone();
     this.lastSafeYaw = yaw;
@@ -176,6 +187,23 @@ export class ScooterPhysics {
     this.rearSusp = 0;
     this.frontSuspVel = 0;
     this.rearSuspVel = 0;
+    /* Langsam geglaettete Kopie von pos.y (das Chassis selbst bleibt exakt
+       am Boden, siehe update()). Wird fuer zwei rein visuelle Zwecke
+       benutzt, beide in Player.js: Kamera-Fokus (haengt sonst 1:1 an jeder
+       Bordsteinkante) und der sichtbare Karosserie-Versatz (die Illusion,
+       dass das Chassis relativ zu den bodenfolgenden Raedern nachschwingt,
+       ohne dass die Raeder je vom Boden abheben oder hineinclippen). */
+    this.chassisRefY = pos.y;
+    // Boden-/Radhoehe je Ecke, aus dem Chassis-Hub oben -- speist als
+    // zusaetzliche Kraft in die Schwingen-Federung ein (siehe
+    // _updateSuspension), damit die Schwinge auf die tatsaechliche
+    // Rad-Boden-Luecke reagiert, nicht nur auf Lastverlagerung.
+    this._ghFront = null;
+    this._ghRear = null;
+    // Geglaettete Rad-Boden-Luecke (siehe _updateSuspension) -- verhindert,
+    // dass die Schwingen-Kraft in einem einzigen Frame schlagartig einsetzt.
+    this._gapFrontSmooth = 0;
+    this._gapRearSmooth = 0;
   }
 
   get speed() {
@@ -255,8 +283,41 @@ export class ScooterPhysics {
     // vorn etwas staerker (trifft bei Vorwaertsfahrt meist zuerst).
     const bump = this.jolt * mTotal * G_REAL * 1.8;
 
-    this._stepCorner('front', dt, frontLoad + bump * 0.55, susp.travelFrontM, susp.springRateFrontNpm, susp.damperFrontNspm, susp.frontWeightFrac * mTotal);
-    this._stepCorner('rear', dt, rearLoad + bump * 0.45, susp.travelRearM, susp.springRateRearNpm, susp.damperRearNspm, (1 - susp.frontWeightFrac) * mTotal);
+    /* Echte Rad-Boden-Luecke als zusaetzliche Kraft: ghFront/ghRear ist die
+       tatsaechliche Bodenhoehe unterm Rad (kinematisch, das Rad klebt immer
+       am Boden), pos.y ist das gedaempfte Chassis (siehe update() weiter
+       oben). Steht das Rad gerade hoeher als das Chassis (Bordstein,
+       Treppe), MUSS die Feder genau um diese Luecke einfedern -- das ist
+       die eigentliche, groesste Federbewegung. Ohne das reagierte die
+       Schwinge nur auf Lastverlagerung/Stoss, kaum auf die Kante selbst,
+       und man sah den ganzen Roller als starren Klotz auf und ab schweben
+       statt die Feder arbeiten zu sehen. */
+    // Gedeckelt knapp ueber dem sichtbaren Federweg (nicht bei 1.4x wie
+    // vorher): die Schwingen-Animation saettigt optisch eh bei 100% Federweg
+    // (fFrac in Player.js), alles darueber ist unsichtbarer Ueberhang.
+    // Kombiniert mit Lastuebertragung und Stoss-Impuls trieb der hohe
+    // Deckel die Feder trotz staerkerem Gummipuffer regelmaessig bis an
+    // den harten 1.25x-Anschlag -- fuehlte sich dann trotzdem nach einem
+    // kleinen Ruck an, obwohl visuell laengst nichts mehr dazukam.
+    const gapFrontRaw = this._ghFront != null
+      ? THREE.MathUtils.clamp(this._ghFront - this.pos.y, 0, susp.travelFrontM * 1.05) : 0;
+    const gapRearRaw = this._ghRear != null
+      ? THREE.MathUtils.clamp(this._ghRear - this.pos.y, 0, susp.travelRearM * 1.05) : 0;
+    /* Geglaettet statt roh -- Strasse/Gehweg kennt nur zwei diskrete Hoehen,
+       die Luecke springt also in EINEM Frame von 0 auf ihren vollen Wert,
+       sobald der Abtastpunkt die Kante quert. Ungeglaettet hiess das: die
+       Kraft auf die Feder setzt schlagartig ein, statt anzuschwellen --
+       fuehlte sich beim Hochfahren ruckartig an (bergab passiert das
+       nicht, dort ist die Luecke ja negativ und wird auf 0 gekappt, es
+       wirkt also nur die sowieso schon sanfte Last-Entspannung). Gleiche
+       ~0,1s-Angleichung wie beim Neigungswinkel in Player.js. */
+    this._gapFrontSmooth += (gapFrontRaw - this._gapFrontSmooth) * Math.min(1, dt * 10);
+    this._gapRearSmooth += (gapRearRaw - this._gapRearSmooth) * Math.min(1, dt * 10);
+    const gapLoadFront = this._gapFrontSmooth * susp.springRateFrontNpm;
+    const gapLoadRear = this._gapRearSmooth * susp.springRateRearNpm;
+
+    this._stepCorner('front', dt, frontLoad + bump * 0.55 + gapLoadFront, susp.travelFrontM, susp.springRateFrontNpm, susp.damperFrontNspm, susp.frontWeightFrac * mTotal);
+    this._stepCorner('rear', dt, rearLoad + bump * 0.45 + gapLoadRear, susp.travelRearM, susp.springRateRearNpm, susp.damperRearNspm, (1 - susp.frontWeightFrac) * mTotal);
   }
 
   _stepCorner(which, dt, load, travel, k, c, cornerMass) {
@@ -271,7 +332,14 @@ export class ScooterPhysics {
        druecken wir progressiv staerker dagegen — wie ein Gummipuffer.
        Federt dadurch spuerbar ab statt abrupt zu stoppen, bleibt aber
        innerhalb weniger mm vom eigentlichen Federweg. */
-    if (x > travel) force -= k * 6 * (x - travel);
+    // Deutlich staerker als vorher (6x) -- seit die Radluecke direkt hier
+    // reindrueckt (siehe _updateSuspension), landet die Feder bei einem
+    // Bordstein oft nahe am harten 1,25x-Anschlag; ohne mehr Gegendruck
+    // hier fuehlte sich das trotz "Gummipuffer" noch nach einem kleinen
+    // Ruck an. Die sichtbare Schwingen-Animation ist bei 1.0x Federweg
+    // eh schon gedeckelt (fFrac in Player.js), der Puffer betrifft nur den
+    // unsichtbaren Ueberhang, also kein Verlust an sichtbarer Bewegung.
+    if (x > travel) force -= k * 14 * (x - travel);
     v += (force / m) * dt;
     x += v * dt;
     if (x < 0) {
@@ -295,6 +363,7 @@ export class ScooterPhysics {
     const s = this.s;
     const wet = env.wet ?? 0;
     const assist = env.assist ? 1 : 0;
+    this._bumpCd = Math.max(0, this._bumpCd - dt);
 
     /* ---------------- Sturz-Zustand ---------------- */
     if (this.crashed) {
@@ -345,10 +414,11 @@ export class ScooterPhysics {
     const gi = city.groundInfo(this.pos.x, this.pos.z);
     const gh = gi.h;
     this.surface = gi.type;
+    this.onRamp = !!gi.isRamp;
     const surfGrip = SURFACE_GRIP[gi.type] ?? 1.0;
 
     const wasAir = !this.onGround;
-    const contact = this.pos.y <= gh + 0.03;
+    const contact = this.pos.y <= gh + STEP_DOWN_TOLERANCE;
 
     if (contact) {
       const drop = gh - this.pos.y;
@@ -365,25 +435,97 @@ export class ScooterPhysics {
         }
         this.airTime = 0;
       } else if (drop > 0.04) {
-        // Stufe hoch: kleiner Ruck, etwas Tempoverlust
+        // Stufe hoch: das ist Aufgabe der Federung, nicht der Fahrphysik --
+        // sie soll das sichtbar abfedern, nicht die Fahrt abbremsen. Nur ein
+        // kleiner Rest-Tempoverlust bleibt.
         const step = drop;
-        const cost = THREE.MathUtils.clamp(step * (gi.type === 'stairs' ? 1.4 : 2.4), 0, 0.5);
-        if (Math.abs(vLong) > 1.2) {
-          vLong *= 1 - cost * 0.35;
-          this.jolt = Math.max(this.jolt, Math.min(1, step * 3));
-          if (step > 0.1) this.emit('bump', step);
-        } else {
-          vLong *= 0.5;
+        this.jolt = Math.max(this.jolt, Math.min(1, step * 3));
+        // Cooldown, sonst kann an einer Kante (schraeg entlang, oder
+        // Boden-Erkennung kippt am Uebergang mehrfach) der Sound/Kamera-
+        // Shake im Sekundenbruchteil mehrfach hintereinander feuern --
+        // klingt wie ein Fehlersignal ("meep meep") statt wie ein Bump.
+        if (step > 0.1 && this._bumpCd <= 0) {
+          this.emit('bump', step);
+          this._bumpCd = 0.18;
         }
+        // Gleiche Formel wie beim normalen Bordstein -- die Federung soll das
+        // abfangen, keine separate haertere Bremse nur weil es "Treppe" heisst.
+        if (Math.abs(vLong) > 1.2) vLong *= 1 - Math.min(0.15, step * 0.3);
+      } else if (drop < -0.04) {
+        // Stufe runter: Rad "faellt" in die Kante, statt lautlos abzuheben --
+        // Federung bekommt einen echten Ruck zum Verarbeiten (kaum
+        // Tempoverlust, so rollt eine Bordsteinkante runter ja auch kaum ab).
+        const step = -drop;
+        this.jolt = Math.max(this.jolt, Math.min(1, step * 3));
+        if (step > 0.1 && this._bumpCd <= 0) {
+          this.emit('bump', step * 0.7);
+          this._bumpCd = 0.18;
+        }
+        if (Math.abs(vLong) > 1.2) vLong *= 1 - Math.min(0.15, step * 0.3);
       }
+      /* Steigrate auf Rampen mitverfolgen, aus der reinen Bodenhoehen-
+         Aenderung (gh vs. gh vom letzten Frame) -- NICHT aus drop/gh-pos.y,
+         das waere jetzt durch die gedaempfte Federung unten verfaelscht
+         (pos.y haengt der Bodenhoehe absichtlich hinterher). Ohne echte
+         Steigrate wuerde man am Rampenende mit null Schwung nach oben
+         abrupt in den freien Fall kippen statt in einem echten Bogen
+         abzuheben. */
+      if (gi.isRamp && this._prevGh !== null) {
+        this._rampClimbRate = (gh - this._prevGh) / dt;
+      }
+      this._prevGh = gh;
       this.onGround = true;
+      /* Chassis-Wurzel bleibt exakt am Boden (this.pos.y = gh, wie ganz am
+         Anfang) -- NICHT nachfedern lassen. Grund: die Raeder haengen im
+         Modell direkt an dieser Wurzel (nur eine kleine Schwingen-Drehung
+         obendrauf), haetten sie also mitgefedert, waeren sie beim
+         Ueberfahren einer Kante kurzzeitig UNTER die echte Bodenhoehe
+         gerutscht und sichtbar im Asphalt verschwunden. Die eigentliche
+         Federungs-Illusion (Chassis haengt relativ zu den Raedern nach)
+         kommt jetzt rein visuell in Player.js, ueber chassisRefY weiter
+         unten -- ohne die Raeder je vom Boden abzuheben. */
+      // Vorder-/Hinterrad-Bodenhoehe aus dem echten Radstand -- fuer die
+      // Schwingen-Kopplung (unten, falls sus vorhanden) UND fuer die
+      // Chassis-Neigung in Player.js (steht der Roller z.B. mit dem
+      // Vorderrad auf dem Bordstein, Hinterrad noch auf der Strasse, ergibt
+      // sich der Winkel direkt aus diesen zwei echten Punkten -- kein
+      // Rampen-Sonderfall mehr noetig).
+      const wbHalf = s.wheelbase * 0.5;
+      // Auf einen vernuenftigen Bereich um den Einzelpunkt begrenzen --
+      // sonst kann z.B. an einer Rampenkante der Vorderrad-Abtastpunkt
+      // schon "ins Leere" ueber das Rampenende hinausgreifen.
+      const SAMPLE_CAP = 1.2;
+      this._ghFront = THREE.MathUtils.clamp(
+        city.groundHeight(this.pos.x + fwd.x * wbHalf, this.pos.z + fwd.z * wbHalf),
+        gh - SAMPLE_CAP, gh + SAMPLE_CAP
+      );
+      this._ghRear = THREE.MathUtils.clamp(
+        city.groundHeight(this.pos.x - fwd.x * wbHalf, this.pos.z - fwd.z * wbHalf),
+        gh - SAMPLE_CAP, gh + SAMPLE_CAP
+      );
       this.pos.y = gh;
       if (this.vel.y < 0) this.vel.y = 0;
       city.surfaceNormal(this.pos.x, this.pos.z, this.groundNormal);
     } else {
+      if (!wasAir) {
+        this.vel.y = Math.max(this.vel.y, this._rampClimbRate);
+        this._rampClimbRate = 0;
+      }
+      this._prevGh = null;
+      this._ghFront = null;
+      this._ghRear = null;
       this.onGround = false;
       this.airTime += dt;
     }
+
+    /* Kamera-Referenzhoehe: deutlich langsamer als die Federung selbst
+       (die in ~0.3-0.5s ausschwingt) nachziehen, aber die Abweichung
+       gedeckelt -- sonst haengt sie bei laengeren Anstiegen (Treppe, Rampe)
+       unbegrenzt hinterher und der Nachholsprung sieht wie ein Teleport aus. */
+    const refLerp = 1 - Math.pow(0.0009, dt * 0.8);
+    this.chassisRefY += (this.pos.y - this.chassisRefY) * refLerp;
+    const maxRefLag = 0.22;
+    this.chassisRefY = THREE.MathUtils.clamp(this.chassisRefY, this.pos.y - maxRefLag, this.pos.y + maxRefLag);
 
     /* ---------------- Antrieb ----------------
        Der Zweitmotor sitzt im Vorderrad. Steht das in der Luft, zieht er
@@ -782,11 +924,22 @@ export class ScooterPhysics {
     this.pos.addScaledVector(this.vel, dt);
     this.distance += Math.hypot(this.pos.x - prevX, this.pos.z - prevZ);
 
-    /* ---------------- Kollision ---------------- */
-    const c = city.collide(this.pos.x, this.pos.y, this.pos.z, 0.4, this._col);
-    if (c.hit) {
+    /* ---------------- Kollision ----------------
+       Mehrfach nacheinander aufloesen: collide() liefert pro Aufruf nur die
+       staerkste Ueberlappung. Steckt der Scooter gleichzeitig in mehreren
+       Hindernissen (z.B. zwischen zwei parkenden Autos), schiebt der erste
+       Durchlauf ihn aus dem naechsten heraus und deckt danach das zweite
+       erst auf -- ohne die Schleife wuerde er sonst im Spalt stecken
+       bleiben bzw. durchrutschen. */
+    let c = this._col;
+    c.hit = false;
+    for (let i = 0; i < 3; i++) {
+      c = city.collide(this.pos.x, this.pos.y, this.pos.z, 0.4, this._col);
+      if (!c.hit) break;
       this.pos.x += c.px;
       this.pos.z += c.pz;
+    }
+    if (c.hit) {
       const vn = this.vel.x * c.nx + this.vel.z * c.nz;
       if (vn < 0) {
         const hardness = c.hard ? 1 : 0.55;
