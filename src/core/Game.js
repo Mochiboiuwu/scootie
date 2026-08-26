@@ -109,6 +109,10 @@ export class Game {
     const refDef = SCOOTERS.find((s) => s.id === 'kukirin-g2');
     if (refDef) {
       const ref = buildScooter(refDef, refDef.paints[0], { shadows: settings.shadows });
+      // Nur an diesem Vergleichsmodell weg, nicht am echten G2 (der hat die
+      // Abschraub-Option in der Garage) -- soll man beim Vergleichen
+      // einfach nicht sehen muessen.
+      if (ref.parts?.fenderRear) ref.parts.fenderRear.parent?.remove(ref.parts.fenderRear);
       const rx = this.showcasePos.x + 1.9;
       const rz = this.showcasePos.z;
       ref.group.position.set(rx, this.city.groundHeight(rx, rz), rz);
