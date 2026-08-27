@@ -184,7 +184,7 @@ function treadGeo(r, w) {
   return mergeGeometries(parts.map(nonIdx), false);
 }
 
-/** Offene Alufelge mit fuenf breiten Speichen -- echte Fenster zwischen den
+/** Offene Alufelge mit drei breiten Speichen -- echte Fenster zwischen den
  * Speichen, kein blickdichter Zylinderdeckel davor (siehe Kommentar unten). */
 function rimGeo(r, w) {
   const rr = r * 0.6;
@@ -215,10 +215,12 @@ function rimGeo(r, w) {
     face.translate((sx * w * 0.9) / 2, 0, 0);
     face.computeVertexNormals();
     parts.push(face);
-    for (let i = 0; i < 5; i++) {
-      const sp = rbox(w * 0.05, rr * 0.82, 0.03, 0.004);
+    for (let i = 0; i < 3; i++) {
+      // Breiter als vorher (0.03 -> 0.055): bei nur 3 statt 5 Speichen
+      // wirken die grossen Luecken sonst zu duenn/mager.
+      const sp = rbox(w * 0.05, rr * 0.82, 0.055, 0.004);
       sp.translate(0, rr * 0.44, 0);
-      sp.rotateX((i / 5) * Math.PI * 2);
+      sp.rotateX((i / 3) * Math.PI * 2);
       sp.translate(sx * (w * 0.47), 0, 0);
       parts.push(sp);
     }
