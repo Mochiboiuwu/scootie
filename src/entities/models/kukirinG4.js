@@ -53,6 +53,28 @@ export function buildKukirinG4(paintColor, opts = {}) {
      sonst sitzen die Raeder am falschen Abstand zur Pivot-Achse. */
   m.wheelbase *= G4_SCALE.z;
 
+  /* Lenker: durch das gleichmaessige Hoch-/Breitskalieren des Gesamtmodells
+     ist er automatisch mitgewachsen (Breite x1.25, Hoehe x1.22) -- fuer den
+     bulligeren G4 auf Wunsch nochmal zusaetzlich breiter, dafuer etwas
+     tiefer (die volle Hoehen-Mitskalierung sah zu hoch/aufrecht aus).
+     barGroup.scale.x wirkt NUR auf die X-Ausdehnung (Griffe/Hebel ruecken
+     weiter auseinander, werden aber nicht dicker) -- barGroup.position.y
+     ist ein lokaler Versatz in STEER-Koordinaten und wird beim Rendern
+     automatisch durch die Ketten-Skalierung (G4_SCALE.y) mitgezogen.
+     gripX/barLocalY/barY sind reine Zahlen (kein Objekt mit eigener
+     Matrix) und werden in Player.js direkt in STEER-Lokalkoordinaten
+     verwendet -- deshalb hier von Hand exakt gleich nachgezogen, sonst
+     zeigt die Fahrer-Griff-IK auf die alte, engere/hoehere Position. */
+  const BAR_EXTRA_WIDTH = 1.18;
+  const BAR_HEIGHT_DROP = 0.055;
+  if (m.barGroup) {
+    m.barGroup.scale.x = BAR_EXTRA_WIDTH;
+    m.barGroup.position.y -= BAR_HEIGHT_DROP;
+  }
+  m.gripX *= BAR_EXTRA_WIDTH;
+  m.barLocalY -= BAR_HEIGHT_DROP;
+  m.barY -= BAR_HEIGHT_DROP;
+
   /* Schwingen in der Ruhelage steiler als beim G2: Player.js addiert diese
      Werte optional auf den animierten Einfederungswinkel drauf (siehe
      dort) -- rein optisch, die Federungsphysik selbst (Federweg/-haerte)

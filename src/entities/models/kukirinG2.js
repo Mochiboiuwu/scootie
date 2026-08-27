@@ -1237,6 +1237,7 @@ export function buildKukirinG2(paintColor, opts = {}) {
   return {
     group,
     steer,
+    barGroup: bar,
     wheelF,
     wheelR,
     headlight,
