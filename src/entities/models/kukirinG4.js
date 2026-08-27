@@ -148,5 +148,17 @@ export function buildKukirinG4(paintColor, opts = {}) {
   }
   m.hitboxes = m.hitboxes.filter((h) => h.id !== 'fenderRear');
 
+  // Vorderlicht runter -- der G4 faehrt ohne. Player.js prueft m.headlight
+  // vor jedem Zugriff (`if (this.model.headlight)`), null ist also sicher.
+  if (m.headlight) {
+    m.headlight.target?.parent?.remove(m.headlight.target);
+    m.headlight.parent?.remove(m.headlight);
+    m.headlight = null;
+  }
+  if (m.lensMesh) {
+    m.lensMesh.parent?.remove(m.lensMesh);
+    m.lensMesh = null;
+  }
+
   return m;
 }
