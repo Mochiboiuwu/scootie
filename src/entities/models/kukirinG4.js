@@ -72,9 +72,22 @@ export function buildKukirinG4(paintColor, opts = {}) {
   // nur bullig. 0.15 zielt auf ~1.10m -- etwas hoeher als der G2 (passend
   // zum groesseren Rad/Rahmen), aber nicht mehr die volle Differenz.
   const BAR_HEIGHT_DROP = 0.15;
+  // Das Lenkerrohr (stemGroup, Ursprung am Klappblock unten) wurde bisher
+  // NICHT mitgekuerzt -- es ragte weiter bis zur alten, hoeheren
+  // Lenkerposition, stach also sichtbar durchs Cockpit/Display ("Lenkerstange
+  // blieb so"). Von unten (Ursprung fest am Klappblock) auf die neue,
+  // kuerzere Laenge zusammenstauchen, damit die Rohrspitze wieder genau am
+  // (jetzt tieferen) Lenker endet.
+  const stemTopRaw = m.barLocalY; // vor der Aenderung unten = Original-G2-Wert
+  const stemBaseRaw = m.stemBaseY;
   if (m.barGroup) {
     m.barGroup.scale.x = BAR_EXTRA_WIDTH;
     m.barGroup.position.y -= BAR_HEIGHT_DROP;
+  }
+  if (m.stemGroup && stemBaseRaw != null) {
+    const oldSpan = stemTopRaw - stemBaseRaw;
+    const newSpan = stemTopRaw - BAR_HEIGHT_DROP - stemBaseRaw;
+    m.stemGroup.scale.y = newSpan / oldSpan;
   }
   m.gripX *= BAR_EXTRA_WIDTH;
   m.barLocalY -= BAR_HEIGHT_DROP;

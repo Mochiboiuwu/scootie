@@ -1077,6 +1077,18 @@ export function buildKukirinG2(paintColor, opts = {}) {
   put(rbox(0.014, 0.075, 0.03, 0.005), V(0.05, stemBase + 0.005, -0.012), new THREE.Euler(0, 0, -0.25), mats.alu, steer);
   bolts([[0, stemBase - 0.02, 0.058, 'z']], mats.chrome, steer, 0.009);
 
+  /* Das eigentliche Teleskop-Rohr (stemGeo/stemUp/Zierleiste/Kabel) sitzt in
+     einer eigenen Gruppe, deren Ursprung auf stemBase (den Klappblock unten)
+     gelegt ist -- alle Y-Werte hier sind also relativ zu stemBase, nicht
+     absolut. Grund: G4 will spaeter nur den LENKER tiefer setzen, nicht den
+     ganzen Kopf -- ohne eigene Gruppe wuerde das Rohr weiter bis zur alten
+     (jetzt zu hohen) Lenkerposition hochragen und sichtbar durchs Cockpit
+     stechen. Mit eigener Gruppe kann G4 sie von unten (Ursprung bleibt fest)
+     auf die neue Laenge zusammenstauchen -- siehe stemGroup im Rueckgabewert. */
+  const stemGroup = new THREE.Group();
+  stemGroup.position.set(0, stemBase, 0);
+  steer.add(stemGroup);
+
   const stemLen = stemTop - stemBase - 0.05;
   const stemShape = new THREE.Shape();
   stemShape.moveTo(-0.028, -0.026);
@@ -1095,25 +1107,25 @@ export function buildKukirinG2(paintColor, opts = {}) {
     steps: 1,
   });
   stemGeo.rotateX(-Math.PI / 2);
-  stemGeo.translate(0, stemBase + 0.03, 0);
+  stemGeo.translate(0, 0.03, 0);
   stemGeo.computeVertexNormals();
-  add(stemGeo, mats.dark, steer);
+  add(stemGeo, mats.dark, stemGroup);
   const stemUp = rbox(0.052, 0.078, 0.062, 0.01);
-  stemUp.translate(0, stemBase + stemLen + 0.01, 0);
-  add(stemUp, mats.dark, steer);
-  box(0.014, stemLen * 0.62, 0.004, 0, stemBase + 0.06 + stemLen * 0.32, 0.038, mats.accent, steer, 0.0015);
+  stemUp.translate(0, stemLen + 0.01, 0);
+  add(stemUp, mats.dark, stemGroup);
+  box(0.014, stemLen * 0.62, 0.004, 0, 0.06 + stemLen * 0.32, 0.038, mats.accent, stemGroup, 0.0015);
   add(
     cableGeo(
       [
-        V(-0.03, stemBase + 0.02, -0.03),
-        V(-0.036, stemBase + stemLen * 0.4, -0.028),
-        V(-0.03, stemBase + stemLen * 0.8, -0.022),
-        V(-0.014, stemTop - 0.04, -0.014),
+        V(-0.03, 0.02, -0.03),
+        V(-0.036, stemLen * 0.4, -0.028),
+        V(-0.03, stemLen * 0.8, -0.022),
+        V(-0.014, stemTop - stemBase - 0.04, -0.014),
       ],
       0.0055
     ),
     mats.black,
-    steer
+    stemGroup
   );
 
   /* ==================================== Cockpit ========================== */
@@ -1238,6 +1250,8 @@ export function buildKukirinG2(paintColor, opts = {}) {
     group,
     steer,
     barGroup: bar,
+    stemGroup,
+    stemBaseY: stemBase,
     wheelF,
     wheelR,
     headlight,
