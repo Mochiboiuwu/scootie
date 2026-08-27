@@ -31,7 +31,10 @@ const WHEEL_EXTRA_WIDTH = 1.25;
 const WHEEL_ROUNDNESS_FIX = G4_SCALE.z / G4_SCALE.y;
 
 export function buildKukirinG4(paintColor, opts = {}) {
-  const m = buildKukirinG2(paintColor, opts);
+  // Beide Bremsscheiben auf derselben (rechten) Seite -- der G4 hat eine
+  // durchgehende hydraulische Leitung, keine getrennte Kabelfuehrung wie
+  // der G2, deshalb sitzen vorn und hinten auf derselben Seite.
+  const m = buildKukirinG2(paintColor, { ...opts, mirrorRearBrake: true });
   m.group.scale.set(G4_SCALE.x, G4_SCALE.y, G4_SCALE.z);
   m.group.name = 'kukirin-g4';
   m.wheelF.scale.set(WHEEL_EXTRA_WIDTH, WHEEL_ROUNDNESS_FIX, 1);

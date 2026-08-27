@@ -315,6 +315,11 @@ function fenderShell(rOuter, width, a0, a1, gap, n = 13) {
 
 export function buildKukirinG2(paintColor, opts = {}) {
   const shadows = opts.shadows !== false;
+  /* Hintere Bremsscheibe sitzt am Original auf der gegenueberliegenden
+     Seite zur vorderen (Standard, -1). opts.mirrorRearBrake spiegelt sie
+     auf dieselbe Seite wie vorne -- fuer Modelle, die beide Scheiben aus
+     Kabelfuehrungsgruenden auf einer Seite haben sollen (siehe G4). */
+  const REAR_BRAKE_X = opts.mirrorRearBrake ? 1 : -1;
   /* Die Lackierung faerbt Deck und Stem. Das Orange bleibt — es ist Dekor,
      keine Farbwahl. */
   const shell = paintColor || '#17181b';
@@ -665,10 +670,10 @@ export function buildKukirinG2(paintColor, opts = {}) {
     }
   }
   const dR = discGeo(R * 0.63);
-  dR.translate(-TIRE_W / 2 - 0.016, 0, 0);
+  dR.translate(REAR_BRAKE_X * (TIRE_W / 2 + 0.016), 0, 0);
   add(dR, mats.disc, wheelR);
   const dcR = discCarrierGeo(R * 0.63);
-  dcR.translate(-TIRE_W / 2 - 0.016, 0, 0);
+  dcR.translate(REAR_BRAKE_X * (TIRE_W / 2 + 0.016), 0, 0);
   add(dcR, mats.black, wheelR);
 
   /* Schwinge hinten — nach dem Foto, nicht als Balken:
@@ -774,19 +779,19 @@ export function buildKukirinG2(paintColor, opts = {}) {
   box(0.036, 0.014, 0.03, 0, shockTopY + 0.013, shockZ, mats.body, group, 0.005);
 
   const calZ = swRZ1 + 0.055;
-  box(0.026, 0.062, 0.038, -TIRE_W / 2 - 0.018, R + 0.072 - swPivotY, calZ - swRZ0, mats.satin, rearSwingPivot, 0.006);
-  box(0.02, 0.016, 0.02, -TIRE_W / 2 - 0.024, R + 0.104 - swPivotY, calZ - swRZ0, mats.chrome, rearSwingPivot, 0.004);
+  box(0.026, 0.062, 0.038, REAR_BRAKE_X * (TIRE_W / 2 + 0.018), R + 0.072 - swPivotY, calZ - swRZ0, mats.satin, rearSwingPivot, 0.006);
+  box(0.02, 0.016, 0.02, REAR_BRAKE_X * (TIRE_W / 2 + 0.024), R + 0.104 - swPivotY, calZ - swRZ0, mats.chrome, rearSwingPivot, 0.004);
   add(
     cableGeo(
       /* Sie hing vorher frei in der Luft ueber der Fussstuetze. Eine
          Bremsleitung liegt am Bauteil an — also an der Aussenflanke der
          Schwinge entlang nach vorn und unter das Deck. */
       [
-        V(-0.062, R + 0.106, calZ),
-        V(-0.076, R + 0.062, calZ + 0.03),
-        V(-0.079, swMid(swRZ1 + 0.13) + 0.018, swRZ1 + 0.13),
-        V(-0.077, swMid(swRZ0) + 0.014, swRZ0),
-        V(-0.062, DECK_H - DECK_BOX + 0.018, deckRearZ + 0.05),
+        V(REAR_BRAKE_X * 0.062, R + 0.106, calZ),
+        V(REAR_BRAKE_X * 0.076, R + 0.062, calZ + 0.03),
+        V(REAR_BRAKE_X * 0.079, swMid(swRZ1 + 0.13) + 0.018, swRZ1 + 0.13),
+        V(REAR_BRAKE_X * 0.077, swMid(swRZ0) + 0.014, swRZ0),
+        V(REAR_BRAKE_X * 0.062, DECK_H - DECK_BOX + 0.018, deckRearZ + 0.05),
       ],
       0.0032
     ),
