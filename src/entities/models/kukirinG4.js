@@ -66,7 +66,12 @@ export function buildKukirinG4(paintColor, opts = {}) {
      verwendet -- deshalb hier von Hand exakt gleich nachgezogen, sonst
      zeigt die Fahrer-Griff-IK auf die alte, engere/hoehere Position. */
   const BAR_EXTRA_WIDTH = 1.18;
-  const BAR_HEIGHT_DROP = 0.055;
+  // Nachgemessen statt geraten: mit 0.055 lag der Lenker beim G4 noch bei
+  // 1.216m ueber dem Deck, beim G2 zum Vergleich nur 1.03m -- der G4 wirkte
+  // trotz der ersten Korrektur spuerbar hoeher/aufrechter als der G2, nicht
+  // nur bullig. 0.15 zielt auf ~1.10m -- etwas hoeher als der G2 (passend
+  // zum groesseren Rad/Rahmen), aber nicht mehr die volle Differenz.
+  const BAR_HEIGHT_DROP = 0.15;
   if (m.barGroup) {
     m.barGroup.scale.x = BAR_EXTRA_WIDTH;
     m.barGroup.position.y -= BAR_HEIGHT_DROP;
