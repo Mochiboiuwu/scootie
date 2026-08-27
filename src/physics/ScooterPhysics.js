@@ -339,7 +339,20 @@ export class ScooterPhysics {
     // Ruck an. Die sichtbare Schwingen-Animation ist bei 1.0x Federweg
     // eh schon gedeckelt (fFrac in Player.js), der Puffer betrifft nur den
     // unsichtbaren Ueberhang, also kein Verlust an sichtbarer Bewegung.
-    if (x > travel) force -= k * 14 * (x - travel);
+    if (x > travel) {
+      /* Die Extra-Haerte (14x) hebt die effektive Federkonstante dort auf
+         ~15x an -- mit der GLEICHEN Daempfung c wie unterhalb 100% Federweg
+         faellt das Daempfungsverhaeltnis in diesem Bereich um Faktor sqrt(15)
+         (~3.9x). Ergebnis: die Feder klingelt/schwingt dort hochfrequent und
+         schlecht gedaempft -- fuehlte sich (verstaerkt durch den optischen
+         Ueberlast-Zuschlag in Player.js) beim harten Bremsen wie "verrueckt
+         spielende Federung" an, und beim Wheelie wie ein einzelner Ruck statt
+         einem sauberen Ein-/Ausfedern. Zusaetzliche Daempfung nur in dieser
+         Zone (unterhalb 100% unveraendert) gleicht das Verhaeltnis wieder auf
+         etwa den Normalwert an. */
+      force -= k * 14 * (x - travel);
+      force -= c * 3 * v;
+    }
     v += (force / m) * dt;
     x += v * dt;
     if (x < 0) {
