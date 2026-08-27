@@ -221,7 +221,7 @@ function rimGeo(r, w) {
      ist jede der 3 Speichen EIN durchgehendes Stueck von einer Ringseite
      zur anderen). Deshalb ausserhalb der sx-Schleife, einmal pro Rad. */
   for (let i = 0; i < 3; i++) {
-    const sp = rbox(w * 0.9, rr * 0.82, 0.032, 0.004);
+    const sp = rbox(w * 0.6, rr * 0.82, 0.032, 0.004);
     sp.translate(0, rr * 0.44, 0);
     sp.rotateX((i / 3) * Math.PI * 2);
     parts.push(sp);
