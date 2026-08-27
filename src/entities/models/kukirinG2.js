@@ -1200,7 +1200,11 @@ export function buildKukirinG2(paintColor, opts = {}) {
 
   /* ==================================== Scheinwerfer ===================== */
   const hlY = stemBase + 0.15;
-  box(0.082, 0.056, 0.032, 0, hlY, 0.048, mats.satin, steer, 0.008);
+  // Gehaeuse/Halterung -- der G4 faehrt ohne Vorderlicht und damit auch
+  // ohne diese Halterung (siehe opts.headlightHousing in kukirinG4.js).
+  if (opts.headlightHousing !== false) {
+    box(0.082, 0.056, 0.032, 0, hlY, 0.048, mats.satin, steer, 0.008);
+  }
 
   // Staender entfernt — sah nur komisch aus.
 

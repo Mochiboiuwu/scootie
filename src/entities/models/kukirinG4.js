@@ -33,46 +33,68 @@ const WHEEL_ROUNDNESS_FIX = G4_SCALE.z / G4_SCALE.y;
 
 /* "G4"-Schriftzug an den Lenkerstreben: bewusst KEIN Markenname/-logo
    (siehe Kommentar oben in kukirinG2.js -- Markenschriftzug ist dort
-   bewusst weggelassen), nur die Modellbezeichnung, im gleichen
-   geometrischen Blockmuster-Stil wie der Rest des Modells -- als
-   Siebensegment-Bloecke statt echter Schrift/Textur. */
-function segBox(cz, cy, sizeZ, sizeY, prot, mat) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(prot, sizeY, sizeZ), mat);
-  mesh.position.set(0, cy, cz);
-  return mesh;
-}
-function sevenSeg(active, w, h, t, prot, mat) {
+   bewusst weggelassen), nur die Modellbezeichnung -- als normale
+   Druckbuchstaben (5x7-Pixelraster statt Siebensegment-Digitaloptik),
+   flankiert von je einem kleinen, abgestuften Blockmuster-Cluster
+   (gleiche Technik wie die Orangegrafik auf Deck/Schwinge weiter unten
+   in dieser Datei -- dort ebenfalls kleine gestaffelte mats.accent-
+   Quader statt einer echten Grafik). */
+const FONT_5X7 = {
+  G: ['01111', '10000', '10000', '10011', '10001', '10001', '01111'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+};
+function buildPixelChar(pattern, cell, gap, prot, mat) {
   const grp = new THREE.Group();
-  const hw = w / 2;
-  const segLenH = w - t * 1.2;
-  const segLenV = h / 2 - t * 1.2;
-  const defs = {
-    A: [0, h, segLenH, t],
-    G: [0, h / 2, segLenH, t],
-    D: [0, 0, segLenH, t],
-    F: [-hw, h * 0.75, t, segLenV],
-    B: [hw, h * 0.75, t, segLenV],
-    E: [-hw, h * 0.25, t, segLenV],
-    C: [hw, h * 0.25, t, segLenV],
-  };
-  for (const key of active) {
-    const [cz, cy, sizeZ, sizeY] = defs[key];
-    grp.add(segBox(cz, cy, sizeZ, sizeY, prot, mat));
+  const rows = pattern.length;
+  const cols = pattern[0].length;
+  const pitch = cell + gap;
+  const h = rows * pitch - gap;
+  const w = cols * pitch - gap;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (pattern[r][c] !== '1') continue;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(prot, cell, cell), mat);
+      mesh.position.set(0, h / 2 - r * pitch - cell / 2, -w / 2 + c * pitch + cell / 2);
+      grp.add(mesh);
+    }
+  }
+  grp.userData.w = w;
+  grp.userData.h = h;
+  return grp;
+}
+// Kleines gestaffeltes Blockmuster (Rennstreifen-Optik), direction +1/-1
+// setzt es ueber bzw. unter den Schriftzug.
+function stripeCluster(mat, direction, prot) {
+  const grp = new THREE.Group();
+  let y = 0.005;
+  for (const s of [0.011, 0.008, 0.0055]) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(prot, s, s), mat);
+    mesh.position.set(0, direction * (y + s / 2), 0);
+    grp.add(mesh);
+    y += s + 0.003;
   }
   return grp;
 }
 function buildG4Badge(mat, shadows) {
-  const w = 0.024;
-  const h = 0.045;
-  const t = 0.006;
+  const cell = 0.0045;
+  const cellGap = 0.0013;
+  const charGap = 0.005;
   const prot = 0.005;
-  const gap = 0.006;
   const badge = new THREE.Group();
-  const letterG = sevenSeg(['A', 'F', 'E', 'D', 'C', 'G'], w, h, t, prot, mat);
-  letterG.position.z = -(w + gap) / 2;
-  const digit4 = sevenSeg(['F', 'G', 'B', 'C'], w, h, t, prot, mat);
-  digit4.position.z = (w + gap) / 2;
+  const letterG = buildPixelChar(FONT_5X7.G, cell, cellGap, prot, mat);
+  const digit4 = buildPixelChar(FONT_5X7[4], cell, cellGap, prot, mat);
+  const charW = letterG.userData.w;
+  const charH = letterG.userData.h;
+  letterG.position.z = -(charW + charGap) / 2;
+  digit4.position.z = (charW + charGap) / 2;
   badge.add(letterG, digit4);
+
+  const stripeUp = stripeCluster(mat, 1, prot);
+  stripeUp.position.y = charH / 2 + 0.005;
+  const stripeDown = stripeCluster(mat, -1, prot);
+  stripeDown.position.y = -(charH / 2 + 0.005);
+  badge.add(stripeUp, stripeDown);
+
   badge.traverse((o) => {
     if (o.isMesh) o.castShadow = shadows;
   });
@@ -84,7 +106,7 @@ export function buildKukirinG4(paintColor, opts = {}) {
   // hydraulische Leitung, keine getrennte Kabelfuehrung wie der G2, deshalb
   // sitzen vorn und hinten auf derselben Seite. Original-G2: vorne links,
   // hinten rechts -- die hintere ist schon rechts, also die VORDERE spiegeln.
-  const m = buildKukirinG2(paintColor, { ...opts, mirrorFrontBrake: true });
+  const m = buildKukirinG2(paintColor, { ...opts, mirrorFrontBrake: true, headlightHousing: false });
   m.group.scale.set(G4_SCALE.x, G4_SCALE.y, G4_SCALE.z);
   m.group.name = 'kukirin-g4';
   m.wheelF.scale.set(WHEEL_EXTRA_WIDTH, WHEEL_ROUNDNESS_FIX, 1);
@@ -175,12 +197,12 @@ export function buildKukirinG4(paintColor, opts = {}) {
     topCap.castShadow = shadows;
     twinStem.add(topCap);
 
-    // "G4"-Badge auf der Aussenseite jeder Strebe, schraeg montiert.
+    // "G4"-Badge auf der Aussenseite jeder Strebe -- senkrecht/parallel zur
+    // Strebe montiert, keine Schraeglage (war zu schraeg, siehe Feedback).
     const badgeProt = 0.005;
     for (const sx of [-1, 1]) {
       const badge = buildG4Badge(m.materials.accent, shadows);
       badge.position.set(sx * (postGap / 2 + postThick / 2 + badgeProt / 2), span * 0.42, 0);
-      badge.rotation.x = sx * 0.35;
       twinStem.add(badge);
     }
   }
