@@ -101,13 +101,12 @@ export function buildKukirinG4(paintColor, opts = {}) {
     twinStem.position.set(0, stemBaseRaw, 0);
     m.steer.add(twinStem);
 
-    const postGap = 0.09; // Mitte-zu-Mitte Abstand der beiden Streben (X)
+    const postGap = 0.075; // Mitte-zu-Mitte Abstand der beiden Streben (X) -- etwas naeher zusammen
     const postThick = 0.022; // "2cm duenn"
-    /* Tiefe (Z, Richtung Vorder-/Hinterrad): mit 2.6cm zu duenn/instabil,
-       mit voller Baugruppenbreite (11.2cm) dagegen "viel zu fett" -- 5cm
-       liegt dazwischen, spuerbar kraeftiger als der duenne Steg, ohne
-       klobig zu wirken. */
-    const postDepth = 0.05;
+    /* Tiefe (Z, Richtung Vorder-/Hinterrad): 2.6cm zu duenn/instabil, volle
+       Baugruppenbreite (11.2cm) "viel zu fett", 5cm dann wieder "nicht sooo
+       duenn" zurueckgemeldet -- 6.5cm als naechster Punkt dazwischen. */
+    const postDepth = 0.065;
     for (const sx of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(postThick, span, postDepth), postMat);
       post.position.set((sx * postGap) / 2, span / 2, 0);
