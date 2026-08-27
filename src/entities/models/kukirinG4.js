@@ -31,6 +31,54 @@ const WHEEL_EXTRA_WIDTH = 1.25;
 // sonst wuerden die Raeder durch G4_SCALE.y != G4_SCALE.z oval.
 const WHEEL_ROUNDNESS_FIX = G4_SCALE.z / G4_SCALE.y;
 
+/* "G4"-Schriftzug an den Lenkerstreben: bewusst KEIN Markenname/-logo
+   (siehe Kommentar oben in kukirinG2.js -- Markenschriftzug ist dort
+   bewusst weggelassen), nur die Modellbezeichnung, im gleichen
+   geometrischen Blockmuster-Stil wie der Rest des Modells -- als
+   Siebensegment-Bloecke statt echter Schrift/Textur. */
+function segBox(cz, cy, sizeZ, sizeY, prot, mat) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(prot, sizeY, sizeZ), mat);
+  mesh.position.set(0, cy, cz);
+  return mesh;
+}
+function sevenSeg(active, w, h, t, prot, mat) {
+  const grp = new THREE.Group();
+  const hw = w / 2;
+  const segLenH = w - t * 1.2;
+  const segLenV = h / 2 - t * 1.2;
+  const defs = {
+    A: [0, h, segLenH, t],
+    G: [0, h / 2, segLenH, t],
+    D: [0, 0, segLenH, t],
+    F: [-hw, h * 0.75, t, segLenV],
+    B: [hw, h * 0.75, t, segLenV],
+    E: [-hw, h * 0.25, t, segLenV],
+    C: [hw, h * 0.25, t, segLenV],
+  };
+  for (const key of active) {
+    const [cz, cy, sizeZ, sizeY] = defs[key];
+    grp.add(segBox(cz, cy, sizeZ, sizeY, prot, mat));
+  }
+  return grp;
+}
+function buildG4Badge(mat, shadows) {
+  const w = 0.024;
+  const h = 0.045;
+  const t = 0.006;
+  const prot = 0.005;
+  const gap = 0.006;
+  const badge = new THREE.Group();
+  const letterG = sevenSeg(['A', 'F', 'E', 'D', 'C', 'G'], w, h, t, prot, mat);
+  letterG.position.z = -(w + gap) / 2;
+  const digit4 = sevenSeg(['F', 'G', 'B', 'C'], w, h, t, prot, mat);
+  digit4.position.z = (w + gap) / 2;
+  badge.add(letterG, digit4);
+  badge.traverse((o) => {
+    if (o.isMesh) o.castShadow = shadows;
+  });
+  return badge;
+}
+
 export function buildKukirinG4(paintColor, opts = {}) {
   // Beide Bremsscheiben auf derselben Seite -- der G4 hat eine durchgehende
   // hydraulische Leitung, keine getrennte Kabelfuehrung wie der G2, deshalb
@@ -126,6 +174,15 @@ export function buildKukirinG4(paintColor, opts = {}) {
     topCap.position.set(0, span, 0);
     topCap.castShadow = shadows;
     twinStem.add(topCap);
+
+    // "G4"-Badge auf der Aussenseite jeder Strebe, schraeg montiert.
+    const badgeProt = 0.005;
+    for (const sx of [-1, 1]) {
+      const badge = buildG4Badge(m.materials.accent, shadows);
+      badge.position.set(sx * (postGap / 2 + postThick / 2 + badgeProt / 2), span * 0.42, 0);
+      badge.rotation.x = sx * 0.35;
+      twinStem.add(badge);
+    }
   }
   m.gripX *= BAR_EXTRA_WIDTH;
   m.barLocalY -= BAR_HEIGHT_DROP;
