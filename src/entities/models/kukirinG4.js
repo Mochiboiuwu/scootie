@@ -61,7 +61,7 @@ export function buildKukirinG4(paintColor, opts = {}) {
      hergeleitet): vorne baseline 16.7°, mit +0.16 auf 25.9° (steiler) --
      -0.16 machte sie mit 7.6° faelschlich FLACHER. Hinten baseline 13.1°,
      mit -0.2 auf 24.5° (steiler) -- +0.2 machte sie mit 1.6° flacher. */
-  m.restSwingAngle = { front: 0.16, rear: -0.2 };
+  m.restSwingAngle = { front: 0.12, rear: -0.15 };
 
   // Hinteres Schutzblech runter -- der G4 faehrt ohne.
   if (m.parts?.fenderRear) {
