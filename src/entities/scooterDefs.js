@@ -245,14 +245,15 @@ export const KUKIRIN_G4_TECH = {
   frontalAreaM2: 0.58,
 
   // ---- Fahrwerk / Federung ----
-  // Steifer und mit mehr Federweg als der G2 -- schwereres Fahrzeug,
-  // hoehere Belastung beim Bremsen/Landen.
+  // Mehr Federweg als der G2 -- schwereres Fahrzeug, hoehere Belastung
+  // beim Bremsen/Landen. Federrate deutlich WEICHER als der G2 (war erst
+  // steifer eingestellt, auf Wunsch jetzt spuerbar weicher als beide).
   frontWeightFrac: 0.42,
   cgHeightM: 0.78,
   travelFrontM: 0.06,
   travelRearM: 0.085,
-  springRateFrontNpm: 34000,
-  springRateRearNpm: 36000,
+  springRateFrontNpm: 15000,
+  springRateRearNpm: 16000,
   damperFrontNspm: 460,
   damperRearNspm: 520,
 
