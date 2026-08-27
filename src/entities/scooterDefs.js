@@ -248,14 +248,20 @@ export const KUKIRIN_G4_TECH = {
   // Mehr Federweg als der G2 -- schwereres Fahrzeug, hoehere Belastung
   // beim Bremsen/Landen. Federrate deutlich WEICHER als der G2 (war erst
   // steifer eingestellt, auf Wunsch jetzt spuerbar weicher als beide).
+  // Daempfung mit runtergezogen: bei nur die Federrate senken wird die
+  // Daempfung relativ zur weicheren Feder automatisch strenger (gleiche
+  // Kraft bremst eine weichere Feder staerker aus) -- dadurch bewegte sich
+  // trotz weicherer Feder kaum mehr. Jetzt beides gemeinsam runter, damit
+  // das urspruengliche Daempfungsverhaeltnis erhalten bleibt und die Feder
+  // wirklich sichtbar mehr Weg macht.
   frontWeightFrac: 0.42,
   cgHeightM: 0.78,
   travelFrontM: 0.06,
   travelRearM: 0.085,
-  springRateFrontNpm: 15000,
-  springRateRearNpm: 16000,
-  damperFrontNspm: 460,
-  damperRearNspm: 520,
+  springRateFrontNpm: 11000,
+  springRateRearNpm: 12000,
+  damperFrontNspm: 260,
+  damperRearNspm: 300,
 
   // ---- Rest ----
   maxLoadKg: 150,
