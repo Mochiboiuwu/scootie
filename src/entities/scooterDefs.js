@@ -260,8 +260,15 @@ export const KUKIRIN_G4_TECH = {
   travelRearM: 0.085,
   springRateFrontNpm: 11000,
   springRateRearNpm: 12000,
-  damperFrontNspm: 260,
-  damperRearNspm: 300,
+  // Daempfungsverhaeltnis (zeta) mit der weichen Federrate nachgerechnet:
+  // 260/300 ergaben nur zeta~0.18 -- bei dieser weichen Feder mit ihrem
+  // grossen sichtbaren Winkel-Ausschlag schwang das nach jedem Stoss
+  // (Bremsen, Wheelie-Uebergang) spuerbar mehrere Zyklen lang sichtbar
+  // nach ("Federung spielt verrueckt"/"zu ruckartig"). 560/690 zielen
+  // auf zeta~0.4 -- genug Nachschwingen fuer ein sichtbares Einfedern,
+  // aber klingt in unter einer halben Sekunde sauber ab statt zu klingeln.
+  damperFrontNspm: 560,
+  damperRearNspm: 690,
 
   // ---- Rest ----
   maxLoadKg: 150,
