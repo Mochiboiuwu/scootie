@@ -215,15 +215,16 @@ function rimGeo(r, w) {
     face.translate((sx * w * 0.9) / 2, 0, 0);
     face.computeVertexNormals();
     parts.push(face);
-    for (let i = 0; i < 3; i++) {
-      // Breiter als vorher (0.03 -> 0.055): bei nur 3 statt 5 Speichen
-      // wirken die grossen Luecken sonst zu duenn/mager.
-      const sp = rbox(w * 0.05, rr * 0.82, 0.055, 0.004);
-      sp.translate(0, rr * 0.44, 0);
-      sp.rotateX((i / 3) * Math.PI * 2);
-      sp.translate(sx * (w * 0.47), 0, 0);
-      parts.push(sp);
-    }
+  }
+  /* Speichen durchgehend ueber die GESAMTE Breite, nicht pro Seite einzeln
+     (das waren vorher 3+3=6 halbe Speichen, eine je Seite -- am echten Rad
+     ist jede der 3 Speichen EIN durchgehendes Stueck von einer Ringseite
+     zur anderen). Deshalb ausserhalb der sx-Schleife, einmal pro Rad. */
+  for (let i = 0; i < 3; i++) {
+    const sp = rbox(w * 0.9, rr * 0.82, 0.055, 0.004);
+    sp.translate(0, rr * 0.44, 0);
+    sp.rotateX((i / 3) * Math.PI * 2);
+    parts.push(sp);
   }
   const hub = new THREE.CylinderGeometry(r * 0.24, r * 0.24, w * 1.04, 24);
   hub.rotateZ(Math.PI / 2);
