@@ -287,8 +287,22 @@ export class Player {
          oberhalb von 100% Federweg im weichen Puffer und schwingt dort noch
          leicht -- mit Deckel bei 1 fror die Schwinge dann sichtbar exakt
          am Maximalwinkel ein, obwohl die Physik dahinter noch lebte. */
-      const fFrac = travelF > 0 ? THREE.MathUtils.clamp(p.frontSusp / travelF, 0, 1.25) : 0;
-      const rFrac = travelR > 0 ? THREE.MathUtils.clamp(p.rearSusp / travelR, 0, 1.25) : 0;
+      const fFracRaw = travelF > 0 ? THREE.MathUtils.clamp(p.frontSusp / travelF, 0, 1.25) : 0;
+      const rFracRaw = travelR > 0 ? THREE.MathUtils.clamp(p.rearSusp / travelR, 0, 1.25) : 0;
+      /* Der Gummipuffer jenseits von 100% Federweg ist in _stepCorner
+         bewusst extrem hart (effektiv ~15x Federhaerte) -- selbst ein
+         extremer, lange gehaltener Wheelie druckt die Feder real nur auf
+         etwa 107-109% (durchgerechnet: Ueberlast/effektive Haerte). 1:1 auf
+         den Winkel uebertragen war das die ganze Zeit da, aber unter der
+         Wahrnehmungsschwelle -- sah weiterhin komplett starr aus, obwohl
+         der Deckel schon bei 1.25 lag statt 1. Rein optisch (KEINE
+         Rueckwirkung auf Federweg/-haerte) wird nur dieser winzige
+         Ueberhang staerker gespreizt, damit Dauerlast wie ein Wheelie
+         sichtbar tiefer einsackt. Unterhalb 100% (normales Fahren, Bordstein)
+         bleibt die Zuordnung exakt 1:1 wie zuvor. */
+      const OVERLOAD_VISUAL_GAIN = 6;
+      const fFrac = fFracRaw <= 1 ? fFracRaw : 1 + (fFracRaw - 1) * OVERLOAD_VISUAL_GAIN;
+      const rFrac = rFracRaw <= 1 ? rFracRaw : 1 + (rFracRaw - 1) * OVERLOAD_VISUAL_GAIN;
       // Optionaler Ruhewinkel-Zuschlag pro Modell (z.B. G4: steilere
       // Schwingen-Grundstellung, rein optisch) -- addiert sich auf den
       // animierten Einfederungswinkel drauf, 0 wenn nicht gesetzt.
