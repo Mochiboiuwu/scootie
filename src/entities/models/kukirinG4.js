@@ -103,7 +103,12 @@ export function buildKukirinG4(paintColor, opts = {}) {
 
     const postGap = 0.09; // Mitte-zu-Mitte Abstand der beiden Streben (X)
     const postThick = 0.022; // "2cm duenn"
-    const postDepth = 0.026;
+    /* Tiefe (Z, Richtung Vorder-/Hinterrad) auf Wunsch vergroessert -- mit
+       nur 2.6cm wirkten die Streben zu duenn/instabil fuer einen tragenden
+       Lenkerkopf. Jetzt so tief wie die Gesamt-Baugruppe breit ist
+       (postGap+postThick), macht aus dem duennen Steg einen kraeftigeren,
+       stehenden Holm -- alles andere (Dicke, Abstand, Hoehe) bleibt gleich. */
+    const postDepth = postGap + postThick;
     for (const sx of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(postThick, span, postDepth), postMat);
       post.position.set((sx * postGap) / 2, span / 2, 0);
