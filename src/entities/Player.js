@@ -281,8 +281,14 @@ export class Player {
       const susp = p.s.suspension;
       const travelF = susp.travelFrontM || 0;
       const travelR = susp.travelRearM || 0;
-      const fFrac = travelF > 0 ? THREE.MathUtils.clamp(p.frontSusp / travelF, 0, 1) : 0;
-      const rFrac = travelR > 0 ? THREE.MathUtils.clamp(p.rearSusp / travelR, 0, 1) : 0;
+      /* Obergrenze 1.25 statt 1 -- passend zum harten Anschlag in
+         ScooterPhysics._stepCorner (travel*1.25). Bei weichen Federn (z.B.
+         G4-Heck unter Wheelie-Dauerlast) haengt die Feder oft dauerhaft
+         oberhalb von 100% Federweg im weichen Puffer und schwingt dort noch
+         leicht -- mit Deckel bei 1 fror die Schwinge dann sichtbar exakt
+         am Maximalwinkel ein, obwohl die Physik dahinter noch lebte. */
+      const fFrac = travelF > 0 ? THREE.MathUtils.clamp(p.frontSusp / travelF, 0, 1.25) : 0;
+      const rFrac = travelR > 0 ? THREE.MathUtils.clamp(p.rearSusp / travelR, 0, 1.25) : 0;
       // Optionaler Ruhewinkel-Zuschlag pro Modell (z.B. G4: steilere
       // Schwingen-Grundstellung, rein optisch) -- addiert sich auf den
       // animierten Einfederungswinkel drauf, 0 wenn nicht gesetzt.
