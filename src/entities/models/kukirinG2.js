@@ -184,7 +184,8 @@ function treadGeo(r, w) {
   return mergeGeometries(parts.map(nonIdx), false);
 }
 
-/** Geschlossene Alufelge mit fuenf breiten Speichen. */
+/** Offene Alufelge mit fuenf breiten Speichen -- echte Fenster zwischen den
+ * Speichen, kein blickdichter Zylinderdeckel davor (siehe Kommentar unten). */
 function rimGeo(r, w) {
   const rr = r * 0.6;
   const parts = [];
@@ -192,9 +193,27 @@ function rimGeo(r, w) {
   barrel.rotateZ(Math.PI / 2);
   parts.push(barrel);
   for (const sx of [-1, 1]) {
-    const face = new THREE.CylinderGeometry(rr * 0.985, rr * 0.94, w * 0.06, 44);
-    face.rotateZ(Math.PI / 2);
+    /* Fruehere Version baute hier einen VOLLEN Zylinder als duenne
+       "Face"-Scheibe -- THREE.CylinderGeometry hat aber standardmaessig
+       geschlossene Stirnflaechen, das ergab also eine blickdichte
+       Vollscheibe genau vor den Speichen (am Hinterrad durch den grossen
+       Motor-Zylinder verdeckt, am Vorderrad ohne Motor gut sichtbar: sah
+       aus wie ein zweiter Motor statt einer offenen Felge). Jetzt ein
+       echter offener Ring (Aussenring mit Loch) statt einer Vollflaeche. */
+    const ringShape = new THREE.Shape();
+    ringShape.absarc(0, 0, rr * 0.985, 0, Math.PI * 2, false);
+    const ringHole = new THREE.Path();
+    ringHole.absarc(0, 0, rr * 0.8, 0, Math.PI * 2, true);
+    ringShape.holes.push(ringHole);
+    const face = new THREE.ExtrudeGeometry(ringShape, {
+      depth: w * 0.06,
+      bevelEnabled: false,
+      curveSegments: 44,
+    });
+    face.translate(0, 0, -(w * 0.06) / 2);
+    face.rotateY(Math.PI / 2);
     face.translate((sx * w * 0.9) / 2, 0, 0);
+    face.computeVertexNormals();
     parts.push(face);
     for (let i = 0; i < 5; i++) {
       const sp = rbox(w * 0.05, rr * 0.82, 0.03, 0.004);
