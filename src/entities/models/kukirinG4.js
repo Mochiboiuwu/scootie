@@ -56,8 +56,12 @@ export function buildKukirinG4(paintColor, opts = {}) {
   /* Schwingen in der Ruhelage steiler als beim G2: Player.js addiert diese
      Werte optional auf den animierten Einfederungswinkel drauf (siehe
      dort) -- rein optisch, die Federungsphysik selbst (Federweg/-haerte)
-     bleibt unangetastet, nur die Grundstellung wirkt aufrechter/bulliger. */
-  m.restSwingAngle = { front: -0.16, rear: 0.2 };
+     bleibt unangetastet, nur die Grundstellung wirkt aufrechter/bulliger.
+     Vorzeichen an der echten Weltraum-Geometrie nachgemessen (nicht nur
+     hergeleitet): vorne baseline 16.7°, mit +0.16 auf 25.9° (steiler) --
+     -0.16 machte sie mit 7.6° faelschlich FLACHER. Hinten baseline 13.1°,
+     mit -0.2 auf 24.5° (steiler) -- +0.2 machte sie mit 1.6° flacher. */
+  m.restSwingAngle = { front: 0.16, rear: -0.2 };
 
   // Hinteres Schutzblech runter -- der G4 faehrt ohne.
   if (m.parts?.fenderRear) {
