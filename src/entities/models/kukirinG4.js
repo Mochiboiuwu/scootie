@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { buildKukirinG2 } from './kukirinG2.js';
 
 /**
@@ -85,9 +86,42 @@ export function buildKukirinG4(paintColor, opts = {}) {
     m.barGroup.position.y -= BAR_HEIGHT_DROP;
   }
   if (m.stemGroup && stemBaseRaw != null) {
-    const oldSpan = stemTopRaw - stemBaseRaw;
-    const newSpan = stemTopRaw - BAR_HEIGHT_DROP - stemBaseRaw;
-    m.stemGroup.scale.y = newSpan / oldSpan;
+    /* Der G4-Lenkerkopf ist in echt kein einzelnes Rohr wie beim G2, sondern
+       zwei duenne Streben links/rechts, oben durch die Handlebar-Aufnahme
+       geschlossen, dazwischen zwei duenne Querstreben -- komplett andere
+       Struktur, keine Skalierung des G2-Rohrs. Das G2-Rohr bleibt also
+       unangetastet (unsichtbar), der G4 bekommt eine eigene, neu gebaute
+       Baugruppe in derselben STEER-Lokalposition (Ursprung am Klappblock
+       unten) und exakt der gleichen Hoehe bis zum (abgesenkten) Lenker. */
+    m.stemGroup.visible = false;
+    const span = stemTopRaw - BAR_HEIGHT_DROP - stemBaseRaw;
+    const shadows = opts.shadows !== false;
+    const postMat = m.materials?.dark;
+    const twinStem = new THREE.Group();
+    twinStem.position.set(0, stemBaseRaw, 0);
+    m.steer.add(twinStem);
+
+    const postGap = 0.09; // Mitte-zu-Mitte Abstand der beiden Streben (X)
+    const postThick = 0.022; // "2cm duenn"
+    const postDepth = 0.026;
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(postThick, span, postDepth), postMat);
+      post.position.set((sx * postGap) / 2, span / 2, 0);
+      post.castShadow = shadows;
+      twinStem.add(post);
+    }
+    // Zwei Querstreben zwischen den Streben, duenn wie diese.
+    for (const frac of [0.32, 0.72]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(postGap - postThick * 0.2, postThick * 0.85, postDepth * 0.85), postMat);
+      brace.position.set(0, span * frac, 0);
+      brace.castShadow = shadows;
+      twinStem.add(brace);
+    }
+    // Oben "zu": Bruecke, auf der die Handlebar-Klemmung sitzt.
+    const topCap = new THREE.Mesh(new THREE.BoxGeometry(postGap + postThick, postThick, postDepth * 1.15), postMat);
+    topCap.position.set(0, span, 0);
+    topCap.castShadow = shadows;
+    twinStem.add(topCap);
   }
   m.gripX *= BAR_EXTRA_WIDTH;
   m.barLocalY -= BAR_HEIGHT_DROP;
