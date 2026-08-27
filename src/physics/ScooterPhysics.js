@@ -64,8 +64,11 @@ export class ScooterPhysics {
     this.s = { ...stats };
     this.modes = modes || this.modes || [{ id: 'drive', top: 8, power: 4, drain: 1 }];
     this.dualSpec = dual || null;
-    // Beim Scooterwechsel dieselbe Stufe behalten, sonst mit 'Drive' anfangen
-    const idx = this.modes.findIndex((m) => m.id === (prevId || 'drive'));
+    // Beim Scooterwechsel dieselbe Stufe behalten, sonst mit 'Drive' anfangen.
+    // Scooter ohne 'Drive' (z.B. G2/G4 mit nur Eco/Sport/Race) fallen auf
+    // 'Sport' zurueck -- eine mittlere, nicht die schnellste Stufe als Start.
+    let idx = this.modes.findIndex((m) => m.id === (prevId || 'drive'));
+    if (idx < 0) idx = this.modes.findIndex((m) => m.id === 'sport');
     this.modeIndex = idx >= 0 ? idx : Math.min(2, this.modes.length - 1);
     if (!this.dualSpec) this.dual = false;
     this.maxPitch = 1.55;

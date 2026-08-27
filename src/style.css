@@ -531,6 +531,7 @@ html, body {
 .mode-step.on.m-eco { background: #4fe3a1; border-color: #4fe3a1; }
 .mode-step.on.m-drive { background: var(--acc); border-color: var(--acc); }
 .mode-step.on.m-sport { background: #ff5a3c; border-color: #ff5a3c; color: #fff; }
+.mode-step.on.m-race { background: #e8114b; border-color: #e8114b; color: #fff; }
 
 .dual-tag {
   font-family: var(--disp);

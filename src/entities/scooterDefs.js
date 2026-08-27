@@ -83,8 +83,11 @@ export const KUKIRIN_G2_TECH = {
      das Anfahren wird. */
   motorOhm: 0.16,
   /* Spitzendrehmoment an der Achse. Begrenzt das Anfahren, wenn die
-     Leistungsformel P/v gegen unendlich laufen wuerde. */
-  maxTorqueNm: 38,
+     Leistungsformel P/v gegen unendlich laufen wuerde -- und ist damit (nicht
+     die Amps der Stufe) der Haupthebel fuer das Antritts-Gefuehl aus dem
+     Stand: bei v=0 ist praktisch immer diese Grenze aktiv, nicht die
+     Stromgrenze der Fahrstufe. War mit 38 spuerbar traege, auf 48 angehoben. */
+  maxTorqueNm: 48,
   driveEfficiency: 0.88, // Eisen und Reibung; Kupferverluste rechnet das Modell selbst
   idleW: 25,            // Grundlast der Elektronik, unabhaengig vom Tempo
   /* E-ABS: Kukirin gibt fuer die G-Reihe eine elektronische Bremse an, in
@@ -159,17 +162,17 @@ export const KUKIRIN_G2_TECH = {
   barW: 0.6,
   barH: 1.25,
 
-  /* Die drei Stufen des Originals plus Schiebehilfe.
-     Der Controller begrenzt beides: Strom (= Leistung) und Tempo.
-     Auch Stufe 3 ist abgeriegelt. */
+  /* Spielmodi bewusst auf drei griffige Stufen verkuerzt (Original haette
+     Walk+3 Stufen plus Schiebehilfe) -- Amps zwischen den alten Eckwerten
+     neu interpoliert. Race ist die "aufgesperrte" Stufe: eine Kappung weit
+     oberhalb dessen, was der Antrieb real schafft, damit nicht mehr die
+     Software bremst, sondern nur noch Motor/Akku/Luftwiderstand selbst --
+     genau das, was ein anderer Controller am echten Roller freischalten
+     wuerde (siehe Motor-Notiz oben). */
   levels: [
-    { id: 'walk', amps: 4, topKmh: 6 },
-    { id: 'eco', amps: 10, topKmh: 22 },
-    { id: 'drive', amps: 17, topKmh: 31 },
-    /* Sport ist NICHT offen: der Controller riegelt bei 47 ab, obwohl der
-       Antrieb rund 50 hergeben wuerde. Genau deshalb ist ein anderer
-       Controller ueberhaupt ein Thema. */
-    { id: 'sport', amps: 30, topKmh: 47 },
+    { id: 'eco', amps: 12, topKmh: 25 },
+    { id: 'sport', amps: 20, topKmh: 35 },
+    { id: 'race', amps: 34, topKmh: 90 },
   ],
 
   // Fahrwerksgefuehl, das sich nicht aus dem Datenblatt ergibt
@@ -225,7 +228,10 @@ export const KUKIRIN_G4_TECH = {
   // hoeheren Packspannung ergibt das die deutlich hoehere Endgeschwindigkeit.
   motorKe: 0.3,
   motorOhm: 0.1,
-  maxTorqueNm: 55,
+  // Gleicher Grund wie beim G2: das ist die eigentliche Antritts-Bremse
+  // aus dem Stand, nicht die Amps der Fahrstufe. Angehoben fuer knackigeres
+  // Anfahren.
+  maxTorqueNm: 68,
   driveEfficiency: 0.9,
   idleW: 30,
   regenAmps: 30, // bessere E-ABS als der G2
@@ -292,14 +298,13 @@ export const KUKIRIN_G4_TECH = {
   barW: 0.66,
   barH: 1.375,
 
+  /* Wie beim G2: drei Stufen statt Walk/Eco/Drive/Sport, Amps zwischen den
+     alten Eckwerten neu interpoliert (Race extrapoliert etwas darueber
+     hinaus fuer die freigeschaltete Spitzenstufe). */
   levels: [
-    { id: 'walk', amps: 5, topKmh: 6 },
-    { id: 'eco', amps: 14, topKmh: 28 },
-    { id: 'drive', amps: 24, topKmh: 45 },
-    /* Wie beim G2 riegelt der Controller unter dem ab, was der Antrieb
-       eigentlich hergeben wuerde -- deshalb bleibt trotz 2000 W Datenblatt
-       Luft nach oben, die ein anderer Controller freischalten koennte. */
-    { id: 'sport', amps: 40, topKmh: 65 },
+    { id: 'eco', amps: 11, topKmh: 20 },
+    { id: 'sport', amps: 21, topKmh: 40 },
+    { id: 'race', amps: 44, topKmh: 70 },
   ],
 
   grip: 1.12,
