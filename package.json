@@ -1,7 +1,7 @@
 {
   "name": "scootie",
   "private": true,
-  "version": "0.0.2",
+  "version": "0.0.4",
   "type": "module",
   "description": "Scootie - E-Scooter Open World Simulator (Alpha)",
   "main": "electron/main.js",
