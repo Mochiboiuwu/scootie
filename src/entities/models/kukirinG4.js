@@ -20,7 +20,7 @@ import { buildKukirinG2 } from './kukirinG2.js';
 // sichtbaren Radradius (siehe wheelRadiusScale) und muss darum exakt dem
 // Verhaeltnis 11"/10" (= wheelR aus tech.wheelInch=11) entsprechen, sonst
 // schwebt das Rad ueber oder steckt im Boden.
-export const G4_SCALE = { x: 1.15, y: 1.22, z: 1.1 };
+export const G4_SCALE = { x: 1.25, y: 1.22, z: 1.1 };
 // Zusaetzliche, nur auf die Raeder wirkende Breiten-Skalierung (Reifen
 // sollen sichtbar breiter sein als Deck/Rahmen, nicht im selben Mass).
 const WHEEL_EXTRA_WIDTH = 1.25;
@@ -53,7 +53,7 @@ export function buildKukirinG4(paintColor, opts = {}) {
      Werte optional auf den animierten Einfederungswinkel drauf (siehe
      dort) -- rein optisch, die Federungsphysik selbst (Federweg/-haerte)
      bleibt unangetastet, nur die Grundstellung wirkt aufrechter/bulliger. */
-  m.restSwingAngle = { front: -0.09, rear: 0.11 };
+  m.restSwingAngle = { front: -0.16, rear: 0.2 };
 
   // Hinteres Schutzblech runter -- der G4 faehrt ohne.
   if (m.parts?.fenderRear) {
