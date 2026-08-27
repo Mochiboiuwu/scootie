@@ -1128,6 +1128,30 @@ export function buildKukirinG2(paintColor, opts = {}) {
     stemGroup
   );
 
+  /* Klemmschelle mit Spannhebel kurz unterm Lenker (nach Referenzfotos):
+     ein zweiter, eigener Schnellspanner oben am Rohr, getrennt vom
+     Klappblock unten an der Basis -- fixiert den Lenkerkopf am Rohr statt
+     das ganze Rohr zum Verstauen umzulegen. Sitzt in stemGroup, bewegt sich
+     also mit der Rohrlaenge mit (siehe G4-Kompression weiter oben). */
+  const clampY = stemLen * 0.86;
+  const clampBody = new THREE.CylinderGeometry(0.044, 0.046, 0.052, 20);
+  clampBody.translate(0, clampY, 0);
+  add(clampBody, mats.dark, stemGroup);
+  const clampRing = new THREE.CylinderGeometry(0.048, 0.048, 0.01, 20);
+  clampRing.translate(0, clampY + 0.023, 0);
+  add(clampRing, mats.alu, stemGroup);
+  // Spannhebel: klappt seitlich-hinten ab, wie ein Schnellspanner am
+  // Sattelrohr -- Griffplatte am Ende, schmaler Steg zum Drehpunkt.
+  put(
+    rbox(0.02, 0.09, 0.024, 0.006),
+    V(0.05, clampY, -0.028),
+    new THREE.Euler(0, 0, -0.55),
+    mats.chrome,
+    stemGroup
+  );
+  put(rbox(0.034, 0.05, 0.016, 0.005), V(0.078, clampY - 0.05, -0.05), new THREE.Euler(0, 0, -0.55), mats.satin, stemGroup);
+  bolts([[0.02, clampY, -0.012, 'z']], mats.chrome, stemGroup, 0.008);
+
   /* ==================================== Cockpit ========================== */
   const barY = stemTop;
   const bar = new THREE.Group();
