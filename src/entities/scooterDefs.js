@@ -164,15 +164,12 @@ export const KUKIRIN_G2_TECH = {
 
   /* Spielmodi bewusst auf drei griffige Stufen verkuerzt (Original haette
      Walk+3 Stufen plus Schiebehilfe) -- Amps zwischen den alten Eckwerten
-     neu interpoliert. Race ist die "aufgesperrte" Stufe: eine Kappung weit
-     oberhalb dessen, was der Antrieb real schafft, damit nicht mehr die
-     Software bremst, sondern nur noch Motor/Akku/Luftwiderstand selbst --
-     genau das, was ein anderer Controller am echten Roller freischalten
-     wuerde (siehe Motor-Notiz oben). */
+     neu interpoliert. Race bleibt bei der echten Werksabriegelung (47) --
+     mehr faehrt der G2 nicht, keine "aufgesperrte" Sonderstufe. */
   levels: [
     { id: 'eco', amps: 12, topKmh: 25 },
     { id: 'sport', amps: 20, topKmh: 35 },
-    { id: 'race', amps: 34, topKmh: 90 },
+    { id: 'race', amps: 30, topKmh: 47 },
   ],
 
   // Fahrwerksgefuehl, das sich nicht aus dem Datenblatt ergibt
