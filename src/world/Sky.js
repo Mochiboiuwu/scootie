@@ -74,6 +74,48 @@ export class Environment {
     this.envSky = new Sky();
     this.envSky.scale.setScalar(45000);
     this.envScene.add(this.envSky);
+
+    /* Boden in die Reflexionsumgebung.
+       Vorher stand dort nur der Himmel — jede spiegelnde Flaeche bekam also
+       auch von UNTEN Himmel zurueck. Chrom und Lack leuchteten dadurch von
+       der falschen Seite und wirkten flach und ausgewaschen, weil ihnen der
+       dunkle Gegenpol fehlte, den in echt der Asphalt liefert. Genau dieser
+       Helligkeitsunterschied zwischen oben und unten laesst eine Oberflaeche
+       ueberhaupt erst metallisch aussehen.
+       Umgesetzt als Kuppel innerhalb des Himmels, die nur die untere
+       Halbkugel fuellt und am Horizont weich auslaeuft. */
+    this.envGroundMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      uniforms: {
+        uCol: { value: new THREE.Color(0x2b2e33) },
+        uFade: { value: 0.07 },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main(){
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uCol;
+        uniform float uFade;
+        varying vec3 vDir;
+        void main(){
+          // 1 unterhalb des Horizonts, 0 darueber, dazwischen weich
+          float a = smoothstep(uFade, -uFade, vDir.y);
+          if (a <= 0.002) discard;
+          gl_FragColor = vec4(uCol, a);
+        }`,
+    });
+    this.envGround = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.envGroundMat);
+    this.envGround.scale.setScalar(40000);
+    this.envGround.renderOrder = 1; // nach dem Himmel, ohne Tiefentest darueber
+    this.envScene.add(this.envGround);
+
+    this._groundTint = new THREE.Color(0x23262b); // Asphaltton, kein Neuzuweisen pro Bild
     this._envTimer = 99;
     this._lastEnvHour = -99;
 
@@ -235,11 +277,23 @@ export class Environment {
     u.mieCoefficient.value = su.mieCoefficient.value;
     u.mieDirectionalG.value = su.mieDirectionalG.value;
 
+    /* Bodenton aus dem aktuellen Licht ableiten statt fest zu verdrahten:
+       die Nebelfarbe traegt den Tag/Daemmerung/Nacht-Verlauf bereits
+       korrekt. Der Asphalt schluckt davon den groessten Teil (Albedo grob
+       0.15) und zieht die Faerbung ins Neutrale. Nass wird er dunkler --
+       glaenzt dafuer staerker, worum sich applyWetness kuemmert. */
+    this.envGroundMat.uniforms.uCol.value
+      .copy(this.scene.fog.color)
+      .lerp(this._groundTint, 0.55)
+      .multiplyScalar(THREE.MathUtils.lerp(0.4, 0.15, this.night) * (1 - this.wet * 0.25));
+
     const rt = this.pmrem.fromScene(this.envScene, 0.06);
     if (this.envRT) this.envRT.dispose();
     this.envRT = rt;
     this.scene.environment = rt.texture;
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.62, 0.32, this.night);
+    /* Etwas hoeher als vorher: die untere Halbkugel liefert jetzt Boden
+       statt Himmel, die Umgebung ist dadurch insgesamt dunkler geworden. */
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.76, 0.38, this.night);
     if (this.onEnv) this.onEnv(rt.texture);
   }
 
