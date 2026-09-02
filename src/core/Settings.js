@@ -5,6 +5,7 @@ const DEFAULTS = {
   quality: 'high', // low | medium | high | ultra
   shadows: true,
   bloom: true,
+  ao: true, // Umgebungsverdeckung, greift nur ab Qualitaet "Hoch"
   shake: true,
   fov: 64,
   volMaster: 0.7,
@@ -75,12 +76,15 @@ export function resetSettings() {
  * `aniso` Anisotrope Filterung. Gegen das Flimmern flach angeschnittener
  *         Flaechen (Strasse, Gehweg, Fassaden in der Ferne). 16 ist auf
  *         praktisch jeder Karte das Maximum und kostet fast nichts.
+ * `ao`    Umgebungsverdeckung. Setzt Objekte mit einem dunklen Ansatz auf
+ *         den Boden, statt sie aufgeklebt wirken zu lassen. Braucht einen
+ *         zusaetzlichen Geometriedurchlauf, daher erst ab "Hoch".
  */
 export const QUALITY_PRESETS = {
-  low: { pixelRatio: 0.75, shadowMap: 1024, shadowDist: 45, drawDist: 320, rainCount: 1200, props: 0.45, aa: false, bloom: false, msaa: 0, aniso: 4 },
-  medium: { pixelRatio: 1.0, shadowMap: 1536, shadowDist: 65, drawDist: 480, rainCount: 3000, props: 0.7, aa: true, bloom: true, msaa: 2, aniso: 8 },
-  high: { pixelRatio: 1.0, shadowMap: 2048, shadowDist: 90, drawDist: 700, rainCount: 6000, props: 1.0, aa: true, bloom: true, msaa: 4, aniso: 16 },
-  ultra: { pixelRatio: 1.35, shadowMap: 4096, shadowDist: 130, drawDist: 950, rainCount: 11000, props: 1.0, aa: true, bloom: true, msaa: 8, aniso: 16 },
+  low: { pixelRatio: 0.75, shadowMap: 1024, shadowDist: 45, drawDist: 320, rainCount: 1200, props: 0.45, aa: false, bloom: false, msaa: 0, aniso: 4, ao: false },
+  medium: { pixelRatio: 1.0, shadowMap: 1536, shadowDist: 65, drawDist: 480, rainCount: 3000, props: 0.7, aa: true, bloom: true, msaa: 2, aniso: 8, ao: false },
+  high: { pixelRatio: 1.0, shadowMap: 2048, shadowDist: 90, drawDist: 700, rainCount: 6000, props: 1.0, aa: true, bloom: true, msaa: 4, aniso: 16, ao: true },
+  ultra: { pixelRatio: 1.35, shadowMap: 4096, shadowDist: 130, drawDist: 950, rainCount: 11000, props: 1.0, aa: true, bloom: true, msaa: 8, aniso: 16, ao: true },
 };
 
 export function preset() {

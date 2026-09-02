@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { setTextureAnisotropy } from '../world/textures.js';
 
 /** Leichte Farbkorrektur + Vignette am Ende der Kette. */
@@ -130,6 +131,42 @@ export class RenderSystem {
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
 
+    /* Umgebungsverdeckung.
+       Bisher fehlte der Szene jede Verschattung in Ecken und an
+       Beruehrpunkten: Reifen, Poller und Baeume standen ohne jeden
+       dunklen Ansatz auf dem Platz und wirkten dadurch eher aufgeklebt
+       als hingestellt. Der Sonnenschatten allein loest das nicht — er
+       faellt nur aus EINER Richtung und verschwindet im Schatten oder
+       nachts voellig, waehrend die Verdeckung durch Umgebungslicht
+       immer da ist.
+       Kostet einen zusaetzlichen Geometriedurchlauf fuer Tiefe und
+       Normalen, deshalb erst ab der Stufe "Hoch". */
+    /* Mit echter Groesse anlegen, nicht mit 1x1 wie die uebrigen Passes:
+       GTAO legt im Konstruktor Tiefen-/Normalen-Ziele UND daraus abgeleitete
+       Kernel an. Bei 1x1 quittiert der Kontext das beim Start mit
+       GL_INVALID_VALUE. resize() zieht danach ohnehin auf die genaue
+       Fenstergroesse nach. */
+    this.gtao = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
+    this.gtao.output = GTAOPass.OUTPUT.Default;
+    this.gtao.updateGtaoMaterial({
+      /* Radius in Metern, nicht in Pixeln: der Effekt soll die Kontaktzone
+         am Boden treffen (Reifenaufstandspunkt, Fuss einer Laterne) und
+         nicht ganze Haeuserfluchten zuschmieren. */
+      screenSpaceRadius: false,
+      radius: 0.7,
+      distanceExponent: 1.0,
+      thickness: 1.0,
+      /* Achtung, kein Faktor sondern ein Exponent (ao = pow(ao, scale)) --
+         bei 1.0 passiert also gar nichts. Am Bild eingestellt: 4.0 liess
+         den Scooter absaufen und frass die Deckrippen und die orangen
+         Akzente mit, 1.8 gibt Tiefe ohne Detailverlust. */
+      scale: 1.8,
+      samples: 12,
+    });
+    this.gtao.blendIntensity = 0.6;
+    this.gtao.enabled = opts.ao !== false;
+    this.composer.addPass(this.gtao);
+
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.72, 0.86);
     this.bloom.enabled = this.useBloom;
     this.composer.addPass(this.bloom);
@@ -178,6 +215,7 @@ export class RenderSystem {
     this.smaa.enabled = preset.aa;
     this.setMsaa(preset.msaa ?? 0);
     this.setAniso(preset.aniso);
+    this.gtao.enabled = !!preset.ao && settings.ao !== false;
     this.renderer.shadowMap.enabled = settings.shadows;
     this.scene.traverse((o) => {
       if (o.material) {

@@ -410,6 +410,7 @@ export class Menu {
     group('sGraphics', [
       select('quality', 'sQuality', [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['ultra', 'ultra']], 'sQualityHint'),
       toggle('shadows', 'sShadows'),
+      toggle('ao', 'sAO', 'sAOHint'),
       toggle('bloom', 'sBloom'),
       toggle('shake', 'sMotionBlur'),
       range({ id: 'fov', labelKey: 'sFov' }, 55, 95, 1, (v) => Math.round(v) + '°'),

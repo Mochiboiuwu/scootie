@@ -34,6 +34,7 @@ export class Game {
       aa: q.aa,
       msaa: q.msaa,
       aniso: q.aniso,
+      ao: q.ao && settings.ao,
       shadows: settings.shadows,
     });
 
@@ -341,6 +342,9 @@ export class Game {
         break;
       case 'bloom':
         this.render.bloom.enabled = value && preset().bloom;
+        break;
+      case 'ao':
+        this.render.gtao.enabled = value && !!preset().ao;
         break;
       case 'shake':
         this.rig.shakeEnabled = value;
