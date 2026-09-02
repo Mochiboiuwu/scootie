@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { setTextureAnisotropy } from '../world/textures.js';
 
 /** Leichte Farbkorrektur + Vignette am Ende der Kette. */
 const GradeShader = {
@@ -69,6 +70,10 @@ export class RenderSystem {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
+      /* Das Canvas selbst braucht kein AA: gerendert wird ohnehin in die
+         Ziele des EffectComposer, das Canvas bekommt nur noch das fertige
+         Vollbild-Dreieck. Die eigentliche Glaettung passiert eine Ebene
+         tiefer per MSAA auf renderTarget1 (siehe unten). */
       antialias: false,
       powerPreference: 'high-performance',
       stencil: false,
@@ -83,8 +88,45 @@ export class RenderSystem {
     this.maxPixelRatio = opts.pixelRatio ?? 1;
     this.useBloom = opts.bloom !== false;
     this.useAA = opts.aa !== false;
+    this._msaa = opts.msaa ?? 4;
+    /* Vor dem Bau der Stadt gesetzt: der Wert ist der Vorgabewert fuer alle
+       Texturen, die danach erzeugt werden — nachtraegliches Umsetzen wirkt
+       aber genauso (siehe setTextureAnisotropy). */
+    this.setAniso(opts.aniso ?? 8);
 
-    this.composer = new EffectComposer(this.renderer);
+    /* ---------------- Composer mit echtem Multisampling ----------------
+       SMAA allein reicht nicht: es ist ein Nachfilter, der Kanten aus dem
+       FERTIGEN Bild erraet. Wo eine Kante duenner als ein Pixel ist —
+       Laternenmasten, Speichen, die Lenkerstreben des G4 — steht im Bild
+       gar keine durchgehende Kante mehr, die es finden koennte; solche
+       Linien zerfallen in Punkte und flackern bei jeder Bewegung.
+       MSAA setzt eine Stufe frueher an und tastet die Geometrie selbst
+       mehrfach pro Pixel ab, loest das Problem also an der Wurzel.
+       SMAA bleibt trotzdem drin: es glaettet, was MSAA prinzipbedingt
+       nicht sieht (Kanten INNERHALB einer Flaeche — Texturuebergaenge,
+       harte Specular-Kanten, Bloom-Raender). */
+    const rt1 = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      samples: this._msaa,
+    });
+    rt1.texture.name = 'EffectComposer.rt1';
+    this.composer = new EffectComposer(this.renderer, rt1);
+
+    /* Der Composer klont rt1 als zweiten Puffer — inklusive Multisampling,
+       das dort aber niemand braucht: in den zweiten Puffer schreiben nur
+       noch Vollbild-Passes, die gar keine Geometriekanten erzeugen. Bei
+       Ultra (8x, HalfFloat) waeren das ueber 200 MB VRAM fuer nichts.
+       Deshalb gegen ein einfaches Ziel tauschen. Damit das sicher ist,
+       muss rt1 immer das Ziel des Szenen-Renderings bleiben — der
+       Composer wechselt die Rollen der beiden Puffer sonst je nach Anzahl
+       aktiver Passes von Bild zu Bild. Genau das faengt render() unten ab. */
+    this.composer.renderTarget2.dispose();
+    const rt2 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    rt2.texture.name = 'EffectComposer.rt2';
+    this.composer.renderTarget2 = rt2;
+    this.composer.readBuffer = rt2;
+    this.composer.writeBuffer = rt1;
+
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
 
@@ -110,12 +152,32 @@ export class RenderSystem {
     this._acc = 0;
   }
 
+  /** Anisotropie aus dem Preset, aber nie ueber das, was die Karte kann. */
+  setAniso(n) {
+    setTextureAnisotropy(Math.min(n ?? 8, this.renderer.capabilities.getMaxAnisotropy()));
+  }
+
+  /** Multisampling-Stufe umschalten (0 = aus). */
+  setMsaa(n) {
+    const want = Math.max(0, n | 0);
+    if (want === this._msaa) return;
+    this._msaa = want;
+    const rt = this.composer.renderTarget1;
+    rt.samples = want;
+    /* Die Sample-Zahl wird beim Anlegen des Framebuffers eingebacken.
+       dispose() gibt ihn frei, das naechste Bild legt ihn mit dem neuen
+       Wert neu an — der uebliche Weg, das zur Laufzeit zu wechseln. */
+    rt.dispose();
+  }
+
   applyQuality(preset, settings) {
     this.maxPixelRatio = preset.pixelRatio;
     this.useBloom = preset.bloom && settings.bloom;
     this.bloom.enabled = this.useBloom;
     this.useAA = preset.aa;
     this.smaa.enabled = preset.aa;
+    this.setMsaa(preset.msaa ?? 0);
+    this.setAniso(preset.aniso);
     this.renderer.shadowMap.enabled = settings.shadows;
     this.scene.traverse((o) => {
       if (o.material) {
@@ -153,6 +215,16 @@ export class RenderSystem {
        ueber alle Passes stehen. */
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
+
+    /* Puffer-Rollen vor jedem Bild zuruecksetzen. Der Composer tauscht sie
+       nach jedem Pass und setzt sie zwischen zwei Bildern NICHT zurueck —
+       bei ungerader Pass-Zahl landet die Szene sonst mal in rt1, mal in
+       rt2. Nur rt1 kann multisamplen (siehe Konstruktor), also muss die
+       Szene verlaesslich dort landen. Unbedenklich, weil kein Pass hier
+       auf den Inhalt des Vorbilds angewiesen ist (kein TAA/Nachzieher):
+       der RenderPass ueberschreibt sein Ziel ohnehin komplett. */
+    this.composer.writeBuffer = this.composer.renderTarget1;
+    this.composer.readBuffer = this.composer.renderTarget2;
     this.composer.render(dt);
 
     this._acc += dt;

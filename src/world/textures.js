@@ -6,9 +6,44 @@ import * as THREE from 'three';
  * sieht trotzdem nach echtem Material aus.
  */
 
+/* Anisotrope Filterung zentral statt an jeder Textur einzeln.
+   Vorher setzten nur zwei der Erzeugungswege ueberhaupt einen Wert (8);
+   alle direkt gebauten Karten — Strassen-/Gehweg-Rauheit, Fassaden-Normalen,
+   Beton, Griffe — blieben auf dem Standard 1. Genau die grossen, flach
+   angeschnittenen Flaechen flimmerten dadurch beim Fahren am staerksten.
+   `applyAniso` faengt jetzt jede Textur ab, die durch `cached()` geht. */
+let ANISO = 8;
+const allTex = new Set();
+
+function applyAniso(v) {
+  if (!v) return;
+  if (v.isTexture) {
+    allTex.add(v);
+    v.anisotropy = ANISO;
+    v.needsUpdate = true;
+    return;
+  }
+  if (typeof v === 'object') Object.values(v).forEach(applyAniso);
+}
+
+/** Vom Grafik-Preset gesetzt; wirkt auch auf bereits gebaute Texturen. */
+export function setTextureAnisotropy(n) {
+  const want = Math.max(1, n | 0);
+  if (want === ANISO) return;
+  ANISO = want;
+  allTex.forEach((t) => {
+    t.anisotropy = want;
+    t.needsUpdate = true;
+  });
+}
+
 const cache = new Map();
 function cached(key, fn) {
-  if (!cache.has(key)) cache.set(key, fn());
+  if (!cache.has(key)) {
+    const v = fn();
+    applyAniso(v);
+    cache.set(key, v);
+  }
   return cache.get(key);
 }
 
@@ -509,6 +544,7 @@ export function disposeTextureCache() {
     else if (v && typeof v === 'object') Object.values(v).forEach((x) => x?.isTexture && x.dispose());
   });
   cache.clear();
+  allTex.clear();
 }
 
 /* ---------------------------------------------------------- Hoehenfeld -> Farbe/Rauheit/Normalen

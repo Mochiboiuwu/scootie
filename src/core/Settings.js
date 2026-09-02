@@ -64,12 +64,23 @@ export function resetSettings() {
   saveSettings();
 }
 
-/** Grafik-Presets, die Renderer und Welt auslesen. */
+/** Grafik-Presets, die Renderer und Welt auslesen.
+ *
+ * `msaa`  Multisampling der Szene (0 = aus). Der eigentliche Kantenglaetter —
+ *         tastet die Geometrie mehrfach pro Pixel ab und rettet damit genau
+ *         die duennen Sachen (Laternen, Speichen, Lenkerstreben), an denen
+ *         ein reiner Bildfilter wie SMAA prinzipbedingt scheitert.
+ * `aa`    SMAA obendrauf: glaettet, was MSAA nicht sieht — Texturkanten,
+ *         harte Glanzlichter, Bloom-Raender.
+ * `aniso` Anisotrope Filterung. Gegen das Flimmern flach angeschnittener
+ *         Flaechen (Strasse, Gehweg, Fassaden in der Ferne). 16 ist auf
+ *         praktisch jeder Karte das Maximum und kostet fast nichts.
+ */
 export const QUALITY_PRESETS = {
-  low: { pixelRatio: 0.75, shadowMap: 1024, shadowDist: 45, drawDist: 320, rainCount: 1200, props: 0.45, aa: false, bloom: false },
-  medium: { pixelRatio: 1.0, shadowMap: 1536, shadowDist: 65, drawDist: 480, rainCount: 3000, props: 0.7, aa: true, bloom: true },
-  high: { pixelRatio: 1.0, shadowMap: 2048, shadowDist: 90, drawDist: 700, rainCount: 6000, props: 1.0, aa: true, bloom: true },
-  ultra: { pixelRatio: 1.35, shadowMap: 4096, shadowDist: 130, drawDist: 950, rainCount: 11000, props: 1.0, aa: true, bloom: true },
+  low: { pixelRatio: 0.75, shadowMap: 1024, shadowDist: 45, drawDist: 320, rainCount: 1200, props: 0.45, aa: false, bloom: false, msaa: 0, aniso: 4 },
+  medium: { pixelRatio: 1.0, shadowMap: 1536, shadowDist: 65, drawDist: 480, rainCount: 3000, props: 0.7, aa: true, bloom: true, msaa: 2, aniso: 8 },
+  high: { pixelRatio: 1.0, shadowMap: 2048, shadowDist: 90, drawDist: 700, rainCount: 6000, props: 1.0, aa: true, bloom: true, msaa: 4, aniso: 16 },
+  ultra: { pixelRatio: 1.35, shadowMap: 4096, shadowDist: 130, drawDist: 950, rainCount: 11000, props: 1.0, aa: true, bloom: true, msaa: 8, aniso: 16 },
 };
 
 export function preset() {

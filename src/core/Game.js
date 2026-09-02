@@ -32,6 +32,8 @@ export class Game {
       pixelRatio: q.pixelRatio,
       bloom: q.bloom && settings.bloom,
       aa: q.aa,
+      msaa: q.msaa,
+      aniso: q.aniso,
       shadows: settings.shadows,
     });
 
