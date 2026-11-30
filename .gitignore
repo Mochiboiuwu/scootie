@@ -1,7 +1,24 @@
 node_modules
 dist
-.DS_Store
+release
 *.log
+
+# Screenshots aus dem Spiel
 .shots
 screenshots
-release
+
+# Zugangsdaten und lokale Einstellungen
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# Blender-Quelldateien (ins Spiel kommen nur die exportierten .glb)
+*.blend
+*.blend1
+
+# Systemdateien
+.DS_Store
+Thumbs.db
+desktop.ini
