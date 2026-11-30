@@ -7,11 +7,12 @@ import { Input } from './Input.js';
 import { CameraRig } from './CameraRig.js';
 import { AudioEngine } from './Audio.js';
 import { RenderSystem } from '../render/Renderer.js';
+import { Garage } from '../world/Garage.js';
 import { City, TILE, ROAD_HALF } from '../world/City.js';
 import { Environment } from '../world/Sky.js';
 import { Weather } from '../world/Weather.js';
 import { Player } from '../entities/Player.js';
-import { SCOOTERS, findScooter } from '../entities/scooterDefs.js';
+import { SCOOTERS, findScooter, CUSTOM_MODELS } from '../entities/scooterDefs.js';
 import { buildScooter } from '../entities/ScooterBuilder.js';
 import { HUD } from '../ui/HUD.js';
 import { Menu } from '../ui/Menu.js';
@@ -54,6 +55,8 @@ export class Game {
       settingChanged: (k, v) => this.applySetting(k, v),
       removableParts: (id) => this.removablePartsFor(id),
       togglePart: (id, part, on) => this.togglePart(id, part, on),
+      garageStart: () => this.garageToggleStart(),
+      garageState: () => this.garageState(),
       scrapeAngle: () => {
         const a = this.player?.scrapeInfo?.angle;
         return a == null || !isFinite(a) ? null : (a * 180) / Math.PI;
@@ -97,7 +100,8 @@ export class Game {
     this.player = new Player(this.scene, { shadows: settings.shadows, rider: settings.showRider });
     await this.loadCustomScooters();
 
-    const def = this.menu.allScooters.find((s) => s.id === settings.scooter) || SCOOTERS[0];
+    let def = this.menu.allScooters.find((s) => s.id === settings.scooter) || SCOOTERS[0];
+    if (def.wip) def = SCOOTERS[0]; // Scooter in Arbeit sind nicht fahrbar
     await this.applyScooter(def, this.menu.paintColor(def));
 
     // Startpunkt: Hauptplatz
@@ -142,6 +146,27 @@ export class Game {
       if (!res.ok) return;
       const list = await res.json();
       for (const entry of list) {
+        const ov = CUSTOM_MODELS[entry.file];
+        if (ov) {
+          /* Sondermodell: Fahrwerte, Stufen und Datenblatt eines eingebauten
+             Scooters, aber das Aussehen aus der .glb. Ohne eigene Lackfarben
+             (der Import bringt seine Materialien mit). */
+          const base = findScooter(ov.base);
+          this.menu.addCustom({
+            ...base,
+            // eigenes Datenblatt, falls vorhanden -- sonst bleiben die Werte der Basis
+            ...(ov.tech ? { tech: ov.tech, derived: ov.derived, stats: ov.stats, modes: ov.modes, dual: null } : {}),
+            id: 'glb:' + entry.file,
+            name: ov.name,
+            custom: true,
+            wip: !!ov.wip,
+            url: entry.url,
+            tag: ov.tag,
+            builder: undefined,
+            paints: null,
+          });
+          continue;
+        }
         this.menu.addCustom({
           id: 'glb:' + entry.file,
           name: entry.name || entry.file,
@@ -167,13 +192,27 @@ export class Game {
 
   async applyScooter(def, paint) {
     if (def.custom && def.url) {
+      /* Laden und Aufbauen getrennt abfangen: beides endete bisher in
+         derselben Meldung "Datei konnte nicht geladen werden" -- auch wenn
+         die Datei einwandfrei ankam und erst der Aufbau scheiterte. Die
+         echte Ursache steht jetzt in der Meldung und in der Konsole. */
+      let stage = 'laden';
       try {
         const gltf = await this.gltf.loadAsync(def.url);
+        stage = 'aufbauen';
         this.player.setScooter(def, paint, gltf);
       } catch (e) {
-        console.warn('[Scootie] glb konnte nicht geladen werden', e);
-        this.hud.toastMsg('importFail');
-        this.player.setScooter(SCOOTERS[0], SCOOTERS[0].paints[0]);
+        const why = (e && (e.message || e.type)) || String(e);
+        console.error(`[Scootie] ${def.url} beim ${stage} gescheitert:`, e);
+        this.hud.toastMsg(`${i18n.t('importFail')} (${stage}: ${String(why).slice(0, 90)})`, true);
+        // Zurueck auf den G2 -- die eingebauten Arcade-Scooter sind aus der
+        // Garage genommen, SCOOTERS[0] waere sonst ein unsichtbarer Eintrag.
+        const fb = findScooter('kukirin-g2');
+        this.player.setScooter(fb, fb.paints[0]);
+        this.currentDef = fb;
+        this.applyPartsToPlayer(fb.id);
+        this.hud.setScooter(fb.name);
+        this.hud.setModeLadder(this.player.physics.modes.map((m) => m.id));
         return;
       }
     } else {
@@ -188,6 +227,15 @@ export class Game {
   async selectScooter(id, paint) {
     const def = this.menu.allScooters.find((s) => s.id === id);
     if (!def) return;
+    // Die Werkstatt zeigt immer, was gerade gewaehlt ist
+    if (this.inGarage) this.showInGarage(def, paint);
+    /* Scooter in Arbeit gibt es nur in der Garage: sie stehen aufgebockt und
+       werden NICHT zum Fahrzeug des Spielers -- der behaelt den letzten
+       fahrbaren Scooter. */
+    if (def.wip) {
+      this.audio.ui();
+      return;
+    }
     const p = this.player.physics;
     const keep = { pos: p.pos.clone(), yaw: p.yaw, vel: p.vel.clone(), battery: p.battery };
     await this.applyScooter(def, paint);
@@ -270,6 +318,52 @@ export class Game {
   onPanel(p) {
     this.panelMode = p;
     this.input.enabled = false;
+    if (p === 'garage') this.enterGarage();
+    else if (this.inGarage) this.leaveGarage();
+  }
+
+  /* ============================================================ Werkstatt */
+  /** Garage oeffnen: ab jetzt wird die Werkstatt statt der Stadt gerendert. */
+  enterGarage() {
+    if (this.inGarage) return;
+    if (!this.garage) this.garage = new Garage(this.render.renderer, this.camera);
+    this.inGarage = true;
+    this.render.setScene(this.garage.scene, this.camera);
+    this.garage.enter(document.getElementById('garage'));
+    this.showInGarage(this.menu.allScooters.find((s) => s.id === this.menu.selectedId), null);
+  }
+
+  leaveGarage() {
+    if (!this.inGarage) return;
+    this.inGarage = false;
+    this.garage.leave();
+    this.render.setScene(this.scene, this.camera);
+    this.camera.fov = settings.fov;
+    this.camera.updateProjectionMatrix();
+    // Ein aufgebockter Scooter ist nur in der Garage -- danach wieder auf den
+    // fahrbaren zurueck, sonst zeigt die Liste etwas anderes als gefahren wird.
+    if (this.currentDef && this.menu.selectedId !== this.currentDef.id) {
+      this.menu.selectedId = this.currentDef.id;
+      this.menu.renderDetail?.();
+    }
+  }
+
+  async showInGarage(def, paint) {
+    if (!def || !this.garage) return;
+    await this.garage.show(def, paint ?? this.menu.paintColor(def), this.gltf);
+    this.menu.renderDetail?.();
+  }
+
+  garageToggleStart() {
+    if (!this.garage) return;
+    this.garage.setStarted(!this.garage.started);
+    this.audio.ui(this.garage.started);
+    this.menu.renderDetail?.();
+  }
+
+  /** Fuer die Anzeige im Garagen-Panel. */
+  garageState() {
+    return { started: !!this.garage?.started, wheels: this.garage?.wheels?.length || 0 };
   }
 
   startRide() {
@@ -615,8 +709,10 @@ export class Game {
       this.player.update(dt, input, this.city, { wet, assist: settings.assist, regen: settings.regen });
       this.handleEvents();
       this.rig.update(dt, this.player, this.city, input);
+    } else if (this.inGarage) {
+      this.garage.update(dt);
     } else if (this.state === 'menu' || this.menu.current === 'garage') {
-      // Menue und Garage zeigen den Scooter auf dem Drehteller.
+      // Menue zeigt den Scooter auf dem Drehteller.
       this.updateShowcase(dt);
     }
     // In der Pause bleibt die Kamera sonst einfach stehen.

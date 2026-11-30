@@ -189,6 +189,18 @@ export class RenderSystem {
     this._acc = 0;
   }
 
+  /** Andere Szene rendern (z.B. die Werkstatt statt der Stadt). Die
+   *  Nachbearbeitungskette bleibt dieselbe -- nur RenderPass und AO muessen
+   *  wissen, was sie ansehen sollen. */
+  setScene(scene, camera = this.camera) {
+    this.scene = scene;
+    this.camera = camera;
+    this.renderPass.scene = scene;
+    this.renderPass.camera = camera;
+    this.gtao.scene = scene;
+    this.gtao.camera = camera;
+  }
+
   /** Anisotropie aus dem Preset, aber nie ueber das, was die Karte kann. */
   setAniso(n) {
     setTextureAnisotropy(Math.min(n ?? 8, this.renderer.capabilities.getMaxAnisotropy()));

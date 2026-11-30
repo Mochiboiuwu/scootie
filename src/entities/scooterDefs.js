@@ -523,6 +523,19 @@ export function findScooter(id) {
   return SCOOTERS.find((s) => s.id === id) || SCOOTERS[0];
 }
 
+/**
+ * Importierte .glb-Dateien, die NICHT wie der Nimbus fahren sollen, sondern
+ * auf den Fahrwerten eines eingebauten Scooters (`base`) oder eigenen
+ * Datenblatt-Werten (`tech`/`derived`/`stats`/`modes`) aufsetzen. Schluessel
+ * ist der Dateiname in public/scooters/. Alles, was hier nicht steht, bleibt
+ * ein normaler Import mit den Nimbus-Werten.
+ *
+ * `wip` -- Modell noch nicht fertig (u.a. fehlen Raeder und die Namen nach
+ * SCOOTER_GUIDE.md). Solche Scooter stehen in der Garage aufgebockt und
+ * koennen nicht gefahren werden.
+ */
+export const CUSTOM_MODELS = {};
+
 /** Hoechste Stufe eines Scooters, mit Zweitmotor gerechnet. */
 export function maxSpeedKmh(def, withDual = true) {
   const top = def.modes[def.modes.length - 1].top;

@@ -133,13 +133,16 @@ export class Menu {
         <div class="sc-item-name">${def.name}</div>
         <div class="sc-item-sub">${Math.round(maxSpeedKmh(def))} km/h${def.dual ? ' · 2×' : ''}</div>
       </div>
-      ${def.custom ? `<div class="sc-badge">${i18n.t('custom')}</div>` : ''}`;
+      ${def.wip ? `<div class="sc-badge wip">WIP</div>` : def.custom ? `<div class="sc-badge">${i18n.t('custom')}</div>` : ''}`;
     item.addEventListener('click', () => {
       this.selectedId = def.id;
       this.selectedPaint = 0;
-      settings.scooter = def.id;
-      settings.paint = 0;
-      saveSettings();
+      // Scooter in Arbeit nicht als "zuletzt gefahren" merken -- sie sind nicht fahrbar
+      if (!def.wip) {
+        settings.scooter = def.id;
+        settings.paint = 0;
+        saveSettings();
+      }
       this.renderGarage();
       this.hooks.selectScooter?.(def.id, this.paintColor(def));
     });
@@ -155,6 +158,28 @@ export class Menu {
     const def = this.allScooters.find((s) => s.id === this.selectedId) || SCOOTERS[0];
     document.getElementById('sc-name').textContent = def.name;
     document.getElementById('sc-tag').textContent = def.tag?.[i18n.lang] || def.tag?.de || '';
+    const wipEl = document.getElementById('sc-wip');
+    if (wipEl) {
+      wipEl.textContent = def.wip ? i18n.t('wipLabel') : '';
+      wipEl.classList.toggle('hidden', !def.wip);
+    }
+
+    /* Aufgebockt: nicht fahrbar, aber startbar. Was beim Start passiert,
+       haengt davon ab, was das Modell schon hat. */
+    const stand = document.getElementById('sc-stand');
+    if (stand) {
+      stand.classList.toggle('hidden', !def.wip);
+      if (def.wip) {
+        const st = this.hooks.garageState?.() || { started: false, wheels: 0 };
+        const btn = document.getElementById('sc-start-btn');
+        btn.textContent = i18n.t(st.started ? 'garageStop' : 'garageStart');
+        btn.classList.toggle('on', st.started);
+        btn.onclick = () => this.hooks.garageStart?.();
+        document.getElementById('sc-start-note').textContent = i18n.t(
+          !st.started ? 'garageStandNote' : st.wheels ? 'garageStartedWheel' : 'garageStartedNoWheel'
+        );
+      }
+    }
     const cat = categoryOf(def);
     const chip = document.getElementById('sc-cat');
     if (chip) {

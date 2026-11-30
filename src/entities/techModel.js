@@ -254,6 +254,19 @@ export function deriveFromTech(tech) {
   const launch = drivePoint(tech, d0, 1.0, top.amps, 0.5);
   const cruise = cruisePoint(tech, d0, 1.0, top.amps, Math.min(topFull, top.top));
 
+  /* Spitzenleistung ueber den ganzen Geschwindigkeitsbereich statt nur am
+     Anfahrpunkt. Bei Scootern, die beim Start stromgrenzen-begrenzt sind
+     (G2/G4), liegt das Maximum genau dort -- Wert bleibt gleich. Bei einem
+     Controller mit hoher Phasenstromgrenze ist es umgekehrt: aus dem Stand
+     fliesst viel Phasenstrom bei kleinem Tastgrad, der BATTERIESTROM bleibt
+     klein, und die Leistung erreicht ihr Maximum erst mitten im
+     Geschwindigkeitsbereich. Der Anfahrpunkt allein zeigte dort ein Drittel
+     der echten Spitzenleistung. */
+  let peakW = launch.watt;
+  for (let v = 1; v < Math.max(8, topFull * 1.1); v += 0.5) {
+    peakW = Math.max(peakW, drivePoint(tech, d0, 1.0, top.amps, v).watt);
+  }
+
   const brakeG = tech.brakeG ?? (tech.brakeFront && tech.brakeRear ? 0.47 : 0.3);
 
   const stats = {
@@ -296,7 +309,7 @@ export function deriveFromTech(tech) {
     packNomV: +(3.7 * tech.cells).toFixed(1),
     packEmptyV: +(3.0 * tech.cells).toFixed(1),
     peakAmps: top.amps,
-    peakWatt: Math.round(launch.watt),
+    peakWatt: Math.round(peakW),
     launchAccel: +(launch.force / mTotal).toFixed(2),
     launchForce: Math.round(launch.force),
     brakeG: +brakeG.toFixed(2),
